@@ -57,7 +57,7 @@ tayrax/
 │   │   ├── AlertForm.svelte
 │   │   ├── AlertList.svelte
 │   │   ├── NavMenu.svelte      # Clickable logo → dropdown nav; dispatches navigate event with view name
-│   │   ├── CoinSelector.svelte # Checkbox list of SUPPORTED_ASSETS; bitcoin locked; calls toggleAsset
+│   │   ├── CoinSelector.svelte # Enabled-coin chips + type-ahead search over SUPPORTED_ASSETS; bitcoin locked; MAX_ENABLED_ASSETS cap; calls toggleAsset
 │   │   └── Chart.svelte        # SVG candlestick chart with SMA/EMA/BB overlays + RSI/MACD sub-pane; ⚙ settings panel for per-session indicator periods; exports indicator period props (bind:) + accepts annotations: ChartAnnotation[] prop for overlay rendering
 │   ├── App.test.ts           # Root app smoke tests (mounts, layout, WebSocket stubbed)
 │   ├── test-setup.ts         # Vitest global setup: jest-dom matchers + afterEach cleanup

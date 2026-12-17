@@ -44,20 +44,21 @@ The goal is a functional, useful UI without unnecessary complexity. Options cons
 
 ### Project Structure
 
+High-level layout (see `CLAUDE.md` for the per-file breakdown):
+
 ```
 tayrax/
 ├── src/
-│   ├── lib/
-│   │   ├── websocket.ts     # WebSocket connection (CoinCap / Binance)
-│   │   ├── alerts.ts        # Alert rule logic
-│   │   └── indicators.ts    # RSI, SMA, etc. (Phase 2)
-│   ├── components/
-│   │   ├── PriceCard.svelte
-│   │   ├── AlertForm.svelte
-│   │   └── Chart.svelte
-│   └── App.svelte
-├── vite.config.ts
-└── manifest.json            # PWA manifest
+│   ├── lib/                 # Business logic: feeds, stores, alerts, indicators, proposals, analysis
+│   ├── components/          # PriceCard, AlertForm, AlertList, Chart, CoinSelector, NavMenu
+│   ├── App.svelte           # Persistent shell: feeds, alerts, proposals, view switching
+│   ├── History.svelte       # Historical chart + analysis view
+│   ├── Logs.svelte          # Action log view
+│   ├── System.svelte        # Diagnostics view
+│   └── Help.svelte          # Help modal content
+├── static/                  # PWA manifest, service worker, logos (Vite publicDir)
+├── index.html               # Single app entry point
+└── vite.config.ts
 ```
 
 ---
@@ -71,10 +72,12 @@ tayrax/
 | [CoinGecko](https://www.coingecko.com/api/documentation) | Market data, rankings, asset list | REST only |
 | [Kraken](https://docs.kraken.com/api/) | Alternative exchange data | WebSocket + REST |
 
-### Recommended combination
-- **CoinCap WebSocket** → real-time prices (simple, low overhead)
-- **Binance WebSocket** → when order book or candlestick (OHLCV) data is needed
-- **CoinGecko REST** → background data (market cap, full asset list, historical)
+### Current usage
+- **Binance WebSocket** → real-time prices (`@miniTicker`, default `PRICE_PROVIDER`) and live candles for all chart intervals (combined kline stream)
+- **Binance REST** → candle backfill on startup and History view data (`/api/v3/klines`)
+- **CoinCap WebSocket** → alternative real-time price provider (`PRICE_PROVIDER = 'coincap'`)
+- **CoinGecko REST** → not used yet; candidate for background data (market cap, full asset list)
+- **Kraken** → not used; listed as an alternative exchange
 
 ### Asset coverage
 - CoinGecko: 15,000+ coins (most complete)
@@ -85,13 +88,12 @@ tayrax/
 
 ## Asset Configuration
 
-Assets to monitor are defined as a simple configurable list — no separate implementation needed per coin:
+Assets are defined in two layers — no separate implementation needed per coin:
 
-```typescript
-const MONITORED_ASSETS = ['bitcoin', 'ethereum', 'solana', 'cardano'];
-```
+- **`SUPPORTED_ASSETS`** (`src/lib/config.ts`) — the static registry of every coin the app knows about (currently 50). Adding a coin = adding its id here plus its Binance pair in `BINANCE_SYMBOL` (`src/lib/symbols.ts`).
+- **`enabledAssets`** (`src/lib/enabled-assets.ts`) — the user's persisted selection, managed in the `CoinSelector` (removable chips for enabled coins plus a type-ahead "Add coin…" search). Only enabled coins are streamed, up to `MAX_ENABLED_ASSETS` (4) at a time. Bitcoin is mandatory and cannot be disabled; it is also the only coin enabled on first load.
 
-Adding a new coin = adding one string to the list.
+A disabled coin keeps its stored history for 3 days, so re-enabling it within that window restores everything without a new backfill. After that its data is pruned on startup.
 
 ---
 
@@ -101,8 +103,8 @@ Adding a new coin = adding one string to the list.
 > The bot monitors prices and notifies the user. No trades are executed.
 
 **Features (all implemented):**
-- ✅ Connect to real-time WebSocket feed — CoinCap for prices, Binance for 1m klines (`src/lib/websocket.ts`, `src/lib/binance.ts`), with exponential-backoff reconnection
-- ✅ Display live prices for a configurable list of assets (`MONITORED_ASSETS` in `src/lib/config.ts`)
+- ✅ Connect to real-time WebSocket feeds with exponential-backoff reconnection (capped at 30s). Originally CoinCap for prices; the default price provider is now Binance (`src/lib/binance-price.ts`), with CoinCap (`src/lib/websocket.ts`) kept as a switchable alternative behind the `PriceProvider` interface. Candles come from Binance (`src/lib/binance.ts`)
+- ✅ Display live prices for the user's enabled assets (see Asset Configuration)
 - ✅ Alert rules (`src/lib/alerts.ts`, `evaluate()` + `EvalContext`):
   - ✅ Price threshold (`above`)
   - ✅ Price floor (`below`)
@@ -111,7 +113,8 @@ Adding a new coin = adding one string to the list.
   - ✅ Volume spike /1m (`volumeSpike`) — latest base volume ÷ median of previous ≥ multiplier (see `src/lib/volumes.ts`; requires ≥10 closed candles of warm-up)
 - ✅ Browser push notifications via Web Notifications API (`src/lib/notifications.ts`)
 - ✅ PWA: `static/manifest.json` + `static/sw.js` (stale-while-revalidate shell cache, last price snapshot persisted to `localStorage`, "cached" badge on stale cards)
-- ✅ GitHub Pages auto-deploy from `main` (`.github/workflows/deploy.yml`)
+- ✅ GitHub Pages deploy (`.github/workflows/deploy.yml`) — originally on every push to `main`; now triggered only by pushing a `release/<version>` tag. `check.yml` runs `make ci-check` on pushes and PRs to `main`
+- ✅ SW update badge — the app polls for a new service worker every 30 minutes and shows an **update** badge in the header; clicking it activates the new version and reloads
 
 **Why start here:**
 - No exchange account needed
@@ -129,10 +132,19 @@ Adding a new coin = adding one string to the list.
 - **RSI(14)** — Wilder smoothed averages
 - **MACD(12,26,9)** — line, signal, histogram
 - **Bollinger Bands(20)** — upper/middle/lower bands
-- **Candlestick chart** — SVG-based, displays last 60 1m candles with SMA/BB overlays and RSI/MACD sub-pane (`src/components/Chart.svelte`)
-- **Indicator-based alerts** — `rsiBelow`, `rsiAbove`, `macdCross`, `bbBreakout` added to `alerts.ts`; `AlertForm.svelte` updated with grouped options
-- **OHLCV candle store** — `src/lib/candles.ts`: ring buffer of up to 200 candles per asset, persisted to `localStorage`
-- **Historical backfill** — `src/lib/backfill.ts`: fetches 200 1m candles from Binance REST on startup to seed indicators immediately
+- **Candlestick chart** — SVG-based, displays the last 60 candles with SMA/EMA/BB overlays and an RSI/MACD sub-pane (`src/components/Chart.svelte`). Per-chart interval selector (1m, 15m, 1h, 4h, 1d) and a ⚙ settings panel for indicator periods (per session, not persisted; affects only the chart overlays, not alerts or proposals)
+- **Indicator-based alerts** — `rsiBelow`, `rsiAbove`, `macdCross`, `bbBreakout` added to `alerts.ts`, each evaluated on the candle interval chosen in the rule; `AlertForm.svelte` updated with grouped options
+- **Multi-interval OHLCV candle stores** — `src/lib/candles.ts`: one store per interval in `CANDLE_INTERVALS` (`1m`, `15m`, `1h`, `4h`, `1d`), each a ring buffer of up to 200 candles per asset, persisted to `localStorage`. All intervals stream over one combined Binance kline WebSocket
+- **Historical backfill** — `src/lib/backfill.ts`: fetches up to 200 candles per asset per interval from Binance REST on startup (intervals fetched sequentially, 300 ms apart) to seed indicators immediately
+
+**Added after Phase 2:**
+- **History view** (`src/History.svelte`) — full-resolution historical chart with presets 1D, 3D, 1W, 1M, 6M, 1Y, 3Y, 5Y and ALL. Each preset fetches extra warm-up candles (never displayed) so indicators are accurate on every visible bar. Results are cached in IndexedDB with a TTL tied to the candle interval (`src/lib/history-cache.ts`, `src/lib/history-fetch.ts`)
+- **History analysis panel** — on-demand scans of the loaded candles, each with a confidence badge and chart annotations:
+  - Candle Patterns — 11 formations (Doji, Hammer, Engulfing, Star, Soldiers/Crows) (`src/lib/candle-patterns.ts`)
+  - Support & Resistance — horizontal levels from clustered pivots (`src/lib/support-resistance.ts`)
+  - Indicator Signals — candles where ≥2 independent indicator signals coincide (`src/lib/indicator-signals.ts`)
+- **Views and navigation** — single-page shell (`App.svelte`) with Dashboard, Logs, System and History views switched from the logo dropdown (`NavMenu.svelte`), plus a Help modal
+- **System view** (`src/System.svelte`) — browser capability checks and live WebSocket/REST connectivity tests
 
 ---
 
@@ -140,10 +152,10 @@ Adding a new coin = adding one string to the list.
 > The bot suggests actions based on indicator signals. Exchange integration and order execution are deferred to Phase 3b; this phase focuses on proposal logic and auditability.
 
 **Phase 3a — Trade Proposals ✅ Completed (2026-04-20) (no exchange account required):**
-- `src/lib/proposals.ts` evaluates indicator state per asset each candle close and emits `TradeProposal` objects when signal conditions are met
+- `src/lib/proposals.ts` evaluates indicator state per asset on every candle close, across all `CANDLE_INTERVALS`, and emits `TradeProposal` objects when signal conditions are met
 - Signal triggers: RSI oversold/overbought, MACD bullish/bearish crossover, Bollinger Band breakout
-- Each proposal is logged via `logAction('tradeProposed', ...)` and appears on the Logs page
-- Per-asset-per-signal cooldown (`PROPOSAL_COOLDOWN_MS`) prevents flooding the log
+- Each proposal is logged via `logAction('tradeProposed', ...)` and appears on the Logs page with its interval shown as a badge
+- Per-asset+interval+signal cooldown (`PROPOSAL_COOLDOWN_MS`, 30 min) prevents flooding the log
 - No exchange account or API key needed
 
 **Phase 3b — Order execution (future, requires exchange API key):**
@@ -171,11 +183,15 @@ Adding a new coin = adding one string to the list.
 ### Unit tests (current)
 Pure functions and Svelte store integration tests live alongside source files as `*.test.ts`. Framework: Vitest + jsdom. Run with `npm test`.
 
-### Component tests (planned — Phase 1 follow-up)
-`@testing-library/svelte` tests for `PriceCard`, `AlertForm`, and `AlertList`. Tests rendering, user interactions, and store-driven updates without mounting the full app.
+Covered: alerts, backfill, candles, candle patterns, indicators, indicator signals, logs, prices, proposals, support/resistance, SW update, symbols, volumes.
 
-### E2E tests (future — after Phase 2)
-Full browser automation with [Playwright](https://playwright.dev). When to add: once Phase 2 (charts + indicators) is stable and the feature surface is large enough to justify maintaining a browser test suite. Target scenarios: WebSocket feed connects and prices update, alert fires and notification is shown, PWA installs and works offline. Defer until then — the unit + component layers are sufficient for Phase 1 coverage.
+Not yet covered: the WebSocket feeds (`websocket.ts`, `binance-price.ts`, `binance.ts`, including reconnect backoff), `enabled-assets.ts`, `history-cache.ts`, `history-fetch.ts`, `notifications.ts`.
+
+### Component tests (current)
+`@testing-library/svelte` tests for `PriceCard`, `AlertForm`, `AlertList` and `CoinSelector`, plus app-level smoke tests (`App.test.ts`, `App.update-badge.test.ts`) and `Logs.test.ts`. Tests rendering, user interactions, and store-driven updates.
+
+### E2E tests (not started — due now that Phase 2 is complete)
+Full browser automation with [Playwright](https://playwright.dev). The original trigger (Phase 2 stable) has been met. Target scenarios: WebSocket feed connects and prices update, alert fires and notification is shown, PWA installs and works offline.
 
 ---
 
@@ -208,9 +224,9 @@ If implemented:
 The `BINANCE_SYMBOL` map in `src/lib/symbols.ts` is a static snapshot. Exchange listings change over time — pairs get delisted, renamed, or added. Current known cases:
 - **XMR** — delisted from Binance in 2024; `XMRUSDT` no longer streams data.
 - **BSV** — delisted from Binance in 2019; would silently produce no data if added.
-- **MATIC → POL** — Polygon rebranded to POL in late 2024. Binance listed `POLUSDT` but `MATICUSDT` remains active. If the old pair is eventually retired, update the symbol (and optionally the CoinCap ID from `polygon` to `pol-ecosystem`).
+- **MATIC → POL** — Polygon rebranded to POL in late 2024 and Binance listed `POLUSDT`. `BINANCE_SYMBOL` still maps `polygon` to `MATICUSDT`; if Binance has retired that pair (unverified), switch it to `POLUSDT` (and optionally the CoinCap ID from `polygon` to `pol-ecosystem`).
 
-The app handles stale/missing symbols gracefully: `toBinanceSymbol` returns `null`, the stream filter drops it silently, and the price card shows "waiting for data" indefinitely. No crash, but also no alert that something is wrong. A future improvement would be a diagnostic check in the System page (`/system/`) that flags any `SUPPORTED_ASSETS` entry with no Binance data after a timeout.
+The app handles stale/missing symbols gracefully: `toBinanceSymbol` returns `null`, the stream filter drops it silently, and the price card shows "waiting for data" indefinitely. No crash, but also no alert that something is wrong. A future improvement would be a diagnostic check in the System view that flags any `SUPPORTED_ASSETS` entry with no Binance data after a timeout.
 
 ### CoinCap ID verification
 
@@ -218,4 +234,4 @@ The CoinCap IDs used as internal asset identifiers (e.g. `toncoin`, `sei-network
 
 ### CoinSelector UX at scale
 
-The current `CoinSelector` renders all `SUPPORTED_ASSETS` as a flat flex-wrap checkbox list. At 50 coins this is manageable, but at ~100+ coins a grouped layout (by category: L1, L2, DeFi, etc.) or a searchable/filterable input would significantly improve usability.
+Partly addressed: the `CoinSelector` is no longer a flat checkbox list. It shows enabled coins as chips and adds new ones through a type-ahead search over `SUPPORTED_ASSETS`, so list length no longer matters for layout. Still open: search only matches the internal id (e.g. `binance-coin`, not `BNB`), and there is no browsing by category (L1, L2, DeFi, etc.) for users who don't know what to search for.
