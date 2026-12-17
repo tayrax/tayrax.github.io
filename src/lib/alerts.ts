@@ -77,6 +77,17 @@ export const removeAlert = (id: string): void => {
   });
 };
 
+// Removes every alert whose asset is in `toRemove`. Persists only on change.
+export const pruneAlertsForAssets = (toRemove: Set<string>): void => {
+  if (toRemove.size === 0) return;
+  store.update((list) => {
+    const out = list.filter((a) => !toRemove.has(a.asset));
+    if (out.length === list.length) return list;
+    persist(out);
+    return out;
+  });
+};
+
 export const markFired = (id: string, at: number): void => {
   store.update((list) => {
     const out = list.map((a) => (a.id === id ? { ...a, lastFiredAt: at } : a));

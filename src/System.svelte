@@ -2,6 +2,14 @@
 <!-- See LICENSE file. -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { SUPPORTED_ASSETS } from './lib/config';
+  import {
+    checkBinanceSymbols,
+    SYMBOL_CHECK_WINDOW_MS,
+    type SymbolCheckProgress,
+    type SymbolCheckResult,
+    type SymbolStatus,
+  } from './lib/symbol-check';
 
   // ---------------------------------------------------------------------------
   // Props
@@ -160,7 +168,55 @@
     testBinanceTicker();
     testBinanceKline();
     testBinanceRest();
+    testPairs();
   }
+
+  // ---------------------------------------------------------------------------
+  // Binance pair check (dead / delisted symbols)
+  // ---------------------------------------------------------------------------
+  type PairCheckState = {
+    status: 'idle' | 'running' | 'done';
+    progress: SymbolCheckProgress | null;
+    results: SymbolCheckResult[];
+    durationMs: number | null;
+  };
+
+  let pairCheck: PairCheckState = { status: 'idle', progress: null, results: [], durationMs: null };
+  let pairAbort: AbortController | null = null;
+  onDestroy(() => pairAbort?.abort());
+
+  const PAIR_STATUS: Record<SymbolStatus, { label: string; severity: Outcome }> = {
+    live:     { label: 'live', severity: 'pass' },
+    quiet:    { label: 'quiet', severity: 'warn' },
+    halted:   { label: 'not trading', severity: 'fail' },
+    unknown:  { label: 'not listed', severity: 'fail' },
+    unmapped: { label: 'unmapped', severity: 'fail' },
+    error:    { label: 'check failed', severity: 'warn' },
+  };
+
+  function testPairs(): void {
+    if (pairCheck.status === 'running') return;
+    const ctrl = new AbortController();
+    pairAbort = ctrl;
+    const startMs = Date.now();
+    pairCheck = { status: 'running', progress: null, results: [], durationMs: null };
+    checkBinanceSymbols({
+      assets: SUPPORTED_ASSETS,
+      signal: ctrl.signal,
+      onProgress: (p) => (pairCheck = { ...pairCheck, progress: p }),
+    }).then((results) => {
+      if (ctrl.signal.aborted) return;
+      pairCheck = { status: 'done', progress: pairCheck.progress, results, durationMs: Date.now() - startMs };
+    });
+  }
+
+  $: pairProblems = pairCheck.results.filter((r) => r.status !== 'live');
+  $: pairLiveCount = pairCheck.results.length - pairProblems.length;
+  $: pairOutcome = ((): Outcome => {
+    if (pairProblems.some((r) => PAIR_STATUS[r.status].severity === 'fail')) return 'fail';
+    if (pairProblems.length > 0) return 'warn';
+    return 'pass';
+  })();
 
   function testBinanceRest(): void {
     if (binanceRest.status === 'running') return;
@@ -396,7 +452,7 @@
   <section>
     <div class="section-header">
       <button type="button" class="btn-run-all" on:click={runAll}
-        disabled={coincap.status === 'running' || binanceTicker.status === 'running' || binanceKline.status === 'running' || binanceRest.status === 'running'}>
+        disabled={coincap.status === 'running' || binanceTicker.status === 'running' || binanceKline.status === 'running' || binanceRest.status === 'running' || pairCheck.status === 'running'}>
         Run all tests
       </button>
     </div>
@@ -647,6 +703,87 @@
   </section>
 
   <!-- ======================================================================
+       Binance pair check
+  ======================================================================= -->
+  <section>
+    <h2>Binance pairs</h2>
+    <p class="hint">
+      Checks every supported coin's Binance pair. Waits up to {SYMBOL_CHECK_WINDOW_MS / 1000} s for
+      live prices, then asks Binance about any pair that stayed silent, to tell a delisted or
+      suspended pair from one that is just quiet.
+    </p>
+
+    <div class="ws-card">
+      <div class="ws-card-header">
+        <div>
+          <div class="ws-name">Supported coins <span class="ws-role">({SUPPORTED_ASSETS.length} pairs)</span></div>
+          <code class="ws-url">miniTicker stream + /api/v3/exchangeInfo</code>
+        </div>
+        <button
+          type="button"
+          class="btn-test"
+          on:click={testPairs}
+          disabled={pairCheck.status === 'running'}
+        >
+          {pairCheck.status === 'running' ? 'testing…' : 'Test'}
+        </button>
+      </div>
+
+      {#if pairCheck.status === 'running'}
+        <div class="ws-results">
+          <div class="result-row">
+            <span class="rl">Progress</span>
+            <span class="val">
+              {#if pairCheck.progress === null}
+                connecting…
+              {:else if pairCheck.progress.phase === 'streaming'}
+                {pairCheck.progress.seen} / {pairCheck.progress.total} pairs live
+              {:else}
+                verifying {pairCheck.progress.total - pairCheck.progress.seen} silent pairs…
+              {/if}
+            </span>
+          </div>
+        </div>
+      {:else if pairCheck.status === 'done'}
+        <div class="ws-results">
+          <div class="result-row">
+            <span class="rl">Pairs live</span>
+            <span class="val">{pairLiveCount} / {pairCheck.results.length}</span>
+          </div>
+          <div class="result-row">
+            <span class="rl">Duration</span>
+            <span class="val">{pairCheck.durationMs} ms</span>
+          </div>
+          <div class="result-row">
+            <span class="rl">Outcome</span>
+            <span class="badge outcome" class:ok={pairOutcome === 'pass'} class:warn={pairOutcome === 'warn'} class:fail={pairOutcome === 'fail'}>
+              {#if pairOutcome === 'pass'}
+                pass — every pair is receiving data
+              {:else if pairOutcome === 'warn'}
+                warn — some pairs could not be confirmed
+              {:else}
+                fail — some pairs are dead; update BINANCE_SYMBOL
+              {/if}
+            </span>
+          </div>
+          {#each pairProblems as r (r.asset)}
+            {@const info = PAIR_STATUS[r.status]}
+            <div class="result-row">
+              <span class="rl">{r.asset}{#if r.symbol}<span class="hint-inline">{r.symbol}</span>{/if}</span>
+              <span class="pair-detail">
+                <span class="badge" class:ok={info.severity === 'pass'} class:warn={info.severity === 'warn'} class:fail={info.severity === 'fail'}>
+                  {info.label}
+                </span>
+                <span class="val">{r.detail}</span>
+              </span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  </section>
+
+  <!-- ======================================================================
        WebSocket close code reference
   ======================================================================= -->
   <section>
@@ -790,6 +927,7 @@
   .rl { color: var(--color-text-dim); width: 10rem; flex-shrink: 0; padding-top: 0.15rem; }
   .val { color: var(--color-text-muted); }
   .hint-inline { color: var(--color-text-faint); font-size: var(--text-sm); margin-left: 0.4rem; }
+  .pair-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 
   /* --- Reference table --- */
   .ref-table {

@@ -90,7 +90,7 @@ tayrax/
 
 Assets are defined in two layers — no separate implementation needed per coin:
 
-- **`SUPPORTED_ASSETS`** (`src/lib/config.ts`) — the static registry of every coin the app knows about (currently 50). Adding a coin = adding its id here plus its Binance pair in `BINANCE_SYMBOL` (`src/lib/symbols.ts`).
+- **`SUPPORTED_ASSETS`** (`src/lib/config.ts`) — the static registry of every coin the app knows about (currently 47). Adding a coin = adding its id here plus its Binance pair in `BINANCE_SYMBOL` (`src/lib/symbols.ts`).
 - **`enabledAssets`** (`src/lib/enabled-assets.ts`) — the user's persisted selection, managed in the `CoinSelector` (removable chips for enabled coins plus a type-ahead "Add coin…" search). Only enabled coins are streamed, up to `MAX_ENABLED_ASSETS` (4) at a time. Bitcoin is mandatory and cannot be disabled; it is also the only coin enabled on first load.
 
 A disabled coin keeps its stored history for 3 days, so re-enabling it within that window restores everything without a new backfill. After that its data is pruned on startup.
@@ -144,7 +144,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
   - Support & Resistance — horizontal levels from clustered pivots (`src/lib/support-resistance.ts`)
   - Indicator Signals — candles where ≥2 independent indicator signals coincide (`src/lib/indicator-signals.ts`)
 - **Views and navigation** — single-page shell (`App.svelte`) with Dashboard, Logs, System and History views switched from the logo dropdown (`NavMenu.svelte`), plus a Help modal
-- **System view** (`src/System.svelte`) — browser capability checks and live WebSocket/REST connectivity tests
+- **System view** (`src/System.svelte`) — browser capability checks, live WebSocket/REST connectivity tests, and a dead-pair check across all supported Binance pairs
 
 ---
 
@@ -183,7 +183,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 ### Unit tests (current)
 Pure functions and Svelte store integration tests live alongside source files as `*.test.ts`. Framework: Vitest + jsdom. Run with `npm test`.
 
-Covered: alerts, backfill, candles, candle patterns, indicators, indicator signals, logs, prices, proposals, support/resistance, SW update, symbols, volumes.
+Covered: alerts, backfill, candles, candle patterns, indicators, indicator signals, logs, prices, proposals, support/resistance, SW update, symbol check, symbols, volumes.
 
 Not yet covered: the WebSocket feeds (`websocket.ts`, `binance-price.ts`, `binance.ts`, including reconnect backoff), `enabled-assets.ts`, `history-cache.ts`, `history-fetch.ts`, `notifications.ts`.
 
@@ -224,9 +224,14 @@ If implemented:
 The `BINANCE_SYMBOL` map in `src/lib/symbols.ts` is a static snapshot. Exchange listings change over time — pairs get delisted, renamed, or added. Current known cases:
 - **XMR** — delisted from Binance in 2024; `XMRUSDT` no longer streams data.
 - **BSV** — delisted from Binance in 2019; would silently produce no data if added.
-- **MATIC → POL** — Polygon rebranded to POL in late 2024 and Binance listed `POLUSDT`. `BINANCE_SYMBOL` still maps `polygon` to `MATICUSDT`; if Binance has retired that pair (unverified), switch it to `POLUSDT` (and optionally the CoinCap ID from `polygon` to `pol-ecosystem`).
+- **Fixed 2026-12-17** (found by the System view's pair check; `MATICUSDT`, `FTMUSDT`, `EOSUSDT`, `TONUSDT`, `MKRUSDT` all in `BREAK`; `MNTUSDT` never listed):
+  - Remapped, keeping the asset id (1:1 token migrations, so saved history stays comparable): `polygon` → `POLUSDT` (MATIC → POL), `fantom` → `SUSDT` (Fantom → Sonic), `eos` → `AUSDT` (EOS → Vaulta). If CoinCap is re-enabled, these ids may need updating too (e.g. `pol-ecosystem`).
+  - Removed from `SUPPORTED_ASSETS`: `toncoin` (halted, no successor pair), `maker` (MKR → SKY is 1:24,000, so remapping would mix price scales in saved history and alerts), `mantle` (no Binance spot pair).
+  - On startup, the app prunes saved prices, candles, volumes and alert rules for any coin no longer in `SUPPORTED_ASSETS` (`findUnsupportedAssets` in `enabled-assets.ts`).
 
-The app handles stale/missing symbols gracefully: `toBinanceSymbol` returns `null`, the stream filter drops it silently, and the price card shows "waiting for data" indefinitely. No crash, but also no alert that something is wrong. A future improvement would be a diagnostic check in the System view that flags any `SUPPORTED_ASSETS` entry with no Binance data after a timeout.
+The app handles stale/missing symbols gracefully: `toBinanceSymbol` returns `null`, the stream filter drops it silently, and the price card shows "waiting for data" indefinitely. No crash, but also no alert that something is wrong.
+
+✅ **Diagnostic added:** the System view's **Binance pairs** check (`src/lib/symbol-check.ts`) streams every `SUPPORTED_ASSETS` pair for up to 15 s, then asks REST `exchangeInfo` about each silent one and reports it as not listed, not trading, or quiet. It is on-demand only. Still open: noticing a dead pair automatically during normal use (e.g. a hint on a price card that never receives data).
 
 ### CoinCap ID verification
 

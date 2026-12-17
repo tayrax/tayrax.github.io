@@ -2,6 +2,7 @@
 <!-- See LICENSE file. -->
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import { get } from 'svelte/store';
   import PriceCard from './components/PriceCard.svelte';
   import AlertForm from './components/AlertForm.svelte';
   import AlertList from './components/AlertList.svelte';
@@ -14,7 +15,7 @@
   import Help from './Help.svelte';
   import { MANDATORY_ASSET, PRICE_PROVIDER, CANDLE_INTERVALS, DEFAULT_CHART_INTERVAL, SESSION_KEYS, type CandleInterval } from './lib/config';
   import type { AssetId } from './lib/config';
-  import { enabledAssets, getExpiredDisabledAssets, clearExpiredDisabledAt } from './lib/enabled-assets';
+  import { enabledAssets, getExpiredDisabledAssets, clearExpiredDisabledAt, findUnsupportedAssets } from './lib/enabled-assets';
   import type { PriceFeedStatus, PriceProvider } from './lib/provider';
   import { PriceFeed } from './lib/websocket';
   import { BinancePriceFeed } from './lib/binance-price';
@@ -25,7 +26,7 @@
   import type { CandleMap } from './lib/candles';
   import { backfillAll } from './lib/backfill';
   import { computeIndicators } from './lib/indicators';
-  import { alerts, evaluate, markFired, getAlertInterval } from './lib/alerts';
+  import { alerts, evaluate, markFired, getAlertInterval, pruneAlertsForAssets } from './lib/alerts';
   import { evaluateProposals } from './lib/proposals';
   import { logAction } from './lib/logs';
   import {
@@ -193,6 +194,21 @@
       pruneCandles(expired);
       pruneVolumes(expired);
       clearExpiredDisabledAt(expired);
+    }
+
+    // Prune data for coins removed from SUPPORTED_ASSETS (e.g. delisted pairs).
+    // These can never be enabled again, so no grace period applies.
+    const unsupported = findUnsupportedAssets([
+      ...Object.keys(get(prices)),
+      ...Object.keys(get(volumes)),
+      ...CANDLE_INTERVALS.flatMap((i) => Object.keys(get(candleStores[i]))),
+      ...get(alerts).map((a) => a.asset),
+    ]);
+    if (unsupported.size > 0) {
+      pruneAssets(unsupported);
+      pruneCandles(unsupported);
+      pruneVolumes(unsupported);
+      pruneAlertsForAssets(unsupported);
     }
 
     mounted = true;

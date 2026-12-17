@@ -55,6 +55,18 @@ const persistEnabled = (assets: AssetId[]): void => {
   }
 };
 
+// Returns the ids in `keys` that are no longer in SUPPORTED_ASSETS (e.g. a coin
+// removed from the registry). Their persisted data can never be shown again,
+// so App prunes it on startup regardless of the disabled-asset grace period.
+export const findUnsupportedAssets = (keys: Iterable<string>): Set<string> => {
+  const supported = new Set<string>(SUPPORTED_ASSETS);
+  const out = new Set<string>();
+  for (const k of keys) {
+    if (!supported.has(k)) out.add(k);
+  }
+  return out;
+};
+
 // Returns assets that have been disabled for longer than the grace period.
 // Called once at app startup to decide what to prune from stores.
 export const getExpiredDisabledAssets = (): Set<AssetId> => {

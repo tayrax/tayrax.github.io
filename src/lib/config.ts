@@ -9,7 +9,6 @@ export const SUPPORTED_ASSETS = [
   'xrp',
   'dogecoin',
   'tron',
-  'toncoin',
   'cardano',
   'avalanche',
   'shiba-inu',
@@ -31,7 +30,6 @@ export const SUPPORTED_ASSETS = [
   'vechain',
   'optimism',
   'injective',
-  'maker',
   'polygon',
   'algorand',
   'theta',
@@ -50,7 +48,6 @@ export const SUPPORTED_ASSETS = [
   'eos',
   'sandbox',
   'gala',
-  'mantle',
   'worldcoin',
 ] as const;
 

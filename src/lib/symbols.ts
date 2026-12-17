@@ -9,7 +9,6 @@ export const BINANCE_SYMBOL: Record<string, string> = {
   xrp: 'XRPUSDT',
   dogecoin: 'DOGEUSDT',
   tron: 'TRXUSDT',
-  toncoin: 'TONUSDT',
   cardano: 'ADAUSDT',
   avalanche: 'AVAXUSDT',
   'shiba-inu': 'SHIBUSDT',
@@ -31,8 +30,7 @@ export const BINANCE_SYMBOL: Record<string, string> = {
   vechain: 'VETUSDT',
   optimism: 'OPUSDT',
   injective: 'INJUSDT',
-  maker: 'MKRUSDT',
-  polygon: 'MATICUSDT',
+  polygon: 'POLUSDT', // MATIC → POL migration (1:1)
   algorand: 'ALGOUSDT',
   theta: 'THETAUSDT',
   aave: 'AAVEUSDT',
@@ -46,11 +44,10 @@ export const BINANCE_SYMBOL: Record<string, string> = {
   stacks: 'STXUSDT',
   'render-token': 'RENDERUSDT',
   'fetch-ai': 'FETUSDT',
-  fantom: 'FTMUSDT',
-  eos: 'EOSUSDT',
+  fantom: 'SUSDT', // Fantom → Sonic (S) migration (1:1)
+  eos: 'AUSDT', // EOS → Vaulta (A) rebrand (1:1)
   sandbox: 'SANDUSDT',
   gala: 'GALAUSDT',
-  mantle: 'MNTUSDT',
   worldcoin: 'WLDUSDT',
 };
 

@@ -108,3 +108,27 @@ worker registration. When an update is ready (the new service worker is
 installed and waiting), an **update** badge appears in the top-right corner of
 the header. Click it to apply the update and reload. If you never click it, the
 old version continues running until the next full page reload.
+
+### Dead or delisted trading pairs
+
+Each coin is streamed through a fixed Binance pair (`BINANCE_SYMBOL` in
+`src/lib/symbols.ts`). If Binance delists or renames a pair, the coin's card
+shows "waiting for data" indefinitely; the app does not raise an error.
+
+The **System** view has a **Binance pairs** check (`src/lib/symbol-check.ts`).
+It opens one combined miniTicker stream for every supported coin and waits up
+to 15 s. Each pair that stayed silent is then looked up via REST
+`/api/v3/exchangeInfo`, which tells apart:
+
+- **not listed** — Binance doesn't know the symbol (`-1121`)
+- **not trading** — the pair is listed but its status isn't `TRADING` (e.g. `BREAK`, how Binance usually keeps delisted pairs)
+- **quiet** — the pair is trading but had no ticks in the window (a warning, not a failure)
+
+If the stream itself never connects, every pair is reported as "check failed"
+rather than being blamed individually. Fix dead pairs by updating `BINANCE_SYMBOL`.
+
+When a coin is removed from `SUPPORTED_ASSETS`, the next app start drops it from
+the user's enabled coins and prunes its saved prices, candles, volumes and alert
+rules. The 3-day grace period doesn't apply, since the coin can't be re-enabled.
+In December 2026 `toncoin`, `maker` and `mantle` were removed this way, and
+`polygon`, `fantom` and `eos` were remapped to `POLUSDT`, `SUSDT` and `AUSDT`.

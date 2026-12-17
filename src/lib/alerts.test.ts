@@ -8,6 +8,7 @@ import {
   addAlert,
   removeAlert,
   markFired,
+  pruneAlertsForAssets,
   evaluate,
   type StoredAlert,
   type EvalContext,
@@ -353,5 +354,22 @@ describe('alert store', () => {
     markFired(target.id, ts);
     const updated = get(alerts).find((a) => a.id === target.id);
     expect(updated?.lastFiredAt).toBe(ts);
+  });
+
+  it('pruneAlertsForAssets removes alerts for the given assets only', () => {
+    addAlert({ asset: 'maker', interval: '1m', kind: 'above', value: 1 });
+    addAlert({ asset: 'toncoin', interval: '1h', kind: 'rsiBelow', value: 30 });
+    addAlert({ asset: 'cardano', interval: '1m', kind: 'below', value: 0.1 });
+    pruneAlertsForAssets(new Set(['maker', 'toncoin']));
+    const assets = get(alerts).map((a) => a.asset);
+    expect(assets).not.toContain('maker');
+    expect(assets).not.toContain('toncoin');
+    expect(assets).toContain('cardano');
+  });
+
+  it('pruneAlertsForAssets leaves the store untouched when nothing matches', () => {
+    const before = get(alerts);
+    pruneAlertsForAssets(new Set(['not-a-coin']));
+    expect(get(alerts)).toBe(before);
   });
 });
