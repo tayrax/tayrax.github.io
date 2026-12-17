@@ -187,7 +187,7 @@ Covered: alerts, backfill, candles, candle patterns, enabled assets (load/fallba
 
 Also covered: the History data layer. `history-cache.ts` is tested against an in-memory IndexedDB fake defined in its test file (no extra dependency): TTL expiry, keying, schema upgrade, connection reuse, and never throwing. `history-fetch.ts` is tested with the cache mocked: cache-first flow, request URL per preset, row parsing, errors, and `PRESET_CONFIG` invariants (≤ 1000 candles per request, ≥ 34 warm-up candles for MACD).
 
-Not yet covered: `notifications.ts`.
+Also covered: `notifications.ts` (permission states, prompt only when undecided, notify only when granted, unsupported browsers). Every `src/lib` module with logic now has unit tests; `chart-annotations.ts`, `config.ts` and `provider.ts` are types and constants only.
 
 ### Component tests (current)
 `@testing-library/svelte` tests for `PriceCard`, `AlertForm`, `AlertList` and `CoinSelector`, plus app-level smoke tests (`App.test.ts`, `App.update-badge.test.ts`) and `Logs.test.ts`. Tests rendering, user interactions, and store-driven updates.
