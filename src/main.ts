@@ -2,13 +2,14 @@
 // See LICENSE file.
 
 import './app.css';
+import { mount } from 'svelte';
 import App from './App.svelte';
 import { watchForUpdates } from './lib/sw-update';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('#app root not found');
 
-const app = new App({ target });
+const app = mount(App, { target });
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

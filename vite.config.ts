@@ -6,7 +6,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { resolve } from 'path';
 import { readFileSync } from 'fs';
 
-const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8')) as { version: string };
+const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf-8')) as { version: string };
 
 const now = new Date();
 const pad = (n: number, len = 2): string => String(n).padStart(len, '0');
@@ -18,19 +18,19 @@ export default defineConfig(({ mode }) => {
   const cdnUrl = rawCdnUrl.endsWith('/') ? rawCdnUrl : rawCdnUrl + '/';
 
   return {
-    plugins: [svelte({ configFile: resolve(__dirname, 'svelte.config.js') })],
+    plugins: [svelte({ configFile: resolve(import.meta.dirname, 'svelte.config.js') })],
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
       __APP_BUILD__: JSON.stringify(mode === 'development' ? 'devel' : buildStamp),
       __APP_CDN__: JSON.stringify(cdnUrl),
     },
-    publicDir: resolve(__dirname, 'static'),
+    publicDir: resolve(import.meta.dirname, 'static'),
     base: cdnUrl,
     build: {
-      outDir: resolve(__dirname, 'dist'),
+      outDir: resolve(import.meta.dirname, 'dist'),
       rollupOptions: {
         input: {
-          main: resolve(__dirname, 'index.html'),
+          main: resolve(import.meta.dirname, 'index.html'),
         },
       },
     },
