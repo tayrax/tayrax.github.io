@@ -59,7 +59,9 @@ proposal and records it in the action log (Logs page). Triggers: RSI oversold
 (<30) or overbought (>70), MACD bullish or bearish crossover, Bollinger Band
 breakout above or below. Each signal is subject to a **30-minute cooldown per
 asset per interval** to avoid flooding the log. No exchange account is required
-— proposals are informational only.
+— proposals are informational only. Stablecoins (USDC) never get proposals: their
+price is nearly flat, so indicator signals on them are noise (`isStablecoin` in
+`src/lib/coin-categories.ts`).
 
 ### History view
 
@@ -113,11 +115,23 @@ contain it (`searchAssets` in `src/lib/coin-search.ts`). Enter adds the top
 suggestion. Up to 4 coins can be enabled at once; Bitcoin is always on.
 
 Above the search box, category chips (Layer 1, Layer 2, DeFi, Infra / AI,
-Gaming, Meme) let you browse without knowing what to type: click one to list
+Gaming, Meme, Stablecoin) let you browse without knowing what to type: click one to list
 its coins, type to narrow within it, click it again to clear. Each coin belongs
 to exactly one category. The list is maintained by hand in
 `src/lib/coin-categories.ts`, so placements are a judgment call (e.g. Injective
 is listed as Layer 1, not DeFi).
+
+### Stablecoin de-peg monitoring
+
+USDC (`usd-coin`) can be enabled to watch for a de-peg. It is the only
+stablecoin: DAI's Binance pair is no longer trading, and USDT is Binance's quote
+currency, so it has no pair of its own. The price shown is **USDC in USDT**, not
+in US dollars, so read it both ways: below 1 means USDC is weaker than USDT,
+above 1 means USDT is weaker than USDC (and every other coin's price is inflated
+by the same amount). Watch both sides with two alerts, e.g. **below 0.99** and
+**above 1.01**. Don't use a *range* alert for this: it fires while the price is
+*inside* the range. USDC takes one of the 4 coin slots and never produces trade
+proposals; its chart and indicators work but are mostly flat.
 
 ### Notifications
 

@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { SUPPORTED_ASSETS } from './config';
-import { ASSET_CATEGORY, CATEGORIES, CATEGORY_LABEL, assetsInCategory } from './coin-categories';
+import { ASSET_CATEGORY, CATEGORIES, CATEGORY_LABEL, assetsInCategory, isStablecoin } from './coin-categories';
 
 describe('ASSET_CATEGORY', () => {
   it('assigns a known category to every supported asset', () => {
@@ -38,5 +38,13 @@ describe('assetsInCategory', () => {
 
   it('returns an empty list when no candidate matches', () => {
     expect(assetsInCategory('gaming', ['bitcoin', 'ethereum'])).toEqual([]);
+  });
+});
+
+describe('isStablecoin', () => {
+  it('is true only for stablecoin-category assets', () => {
+    expect(isStablecoin('usd-coin')).toBe(true);
+    expect(isStablecoin('bitcoin')).toBe(false);
+    expect(isStablecoin('not-a-coin')).toBe(false);
   });
 });

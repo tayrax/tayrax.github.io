@@ -34,6 +34,12 @@ describe('evaluateProposals', () => {
     expect(evaluateProposals('bitcoin', '1m', ind, undefined, NOW)).toEqual([]);
   });
 
+  it('never proposes trades on a stablecoin', () => {
+    const ind = makeIndicators({ rsi14: 20 });
+    expect(evaluateProposals('bitcoin', '1m', ind, makePrice(50000), NOW)).toHaveLength(1);
+    expect(evaluateProposals('usd-coin', '1m', ind, makePrice(0.98), NOW)).toEqual([]);
+  });
+
   it('returns empty array when all indicators are null', () => {
     expect(evaluateProposals('bitcoin', '1m', makeIndicators(), makePrice(50000), NOW)).toEqual([]);
   });

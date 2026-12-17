@@ -4,6 +4,7 @@
 import type { IndicatorValues } from './indicators';
 import type { PriceState } from './prices';
 import { PROPOSAL_COOLDOWN_MS, type CandleInterval } from './config';
+import { isStablecoin } from './coin-categories';
 
 export type TradeDirection = 'buy' | 'sell';
 
@@ -49,7 +50,7 @@ export const evaluateProposals = (
   price: PriceState | undefined,
   now: number
 ): TradeProposal[] => {
-  if (!price) return [];
+  if (!price || isStablecoin(asset)) return [];
   const results: TradeProposal[] = [];
   const p = price.price;
 

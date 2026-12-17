@@ -49,6 +49,7 @@ export const SUPPORTED_ASSETS = [
   'sandbox',
   'gala',
   'worldcoin',
+  'usd-coin', // stablecoin: de-peg monitoring only (see coin-categories.ts isStablecoin)
 ] as const;
 
 export type AssetId = (typeof SUPPORTED_ASSETS)[number];

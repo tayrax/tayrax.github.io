@@ -217,15 +217,21 @@ Full browser automation with [Playwright](https://playwright.dev) was considered
 
 Ideas that came up during development and are worth revisiting, but not prioritized yet.
 
-### Stablecoin de-peg monitoring
+### Stablecoin de-peg monitoring ✅ (minimal version, 2026-12-17)
 
-Stablecoins (USDT, USDC, DAI) are excluded from `SUPPORTED_ASSETS` because their price is pegged to $1.00, making price cards, candlestick charts, and technical indicators useless for normal operation. However, de-peg events are a real risk signal — USDC briefly dropped to ~$0.87 during the SVB bank collapse in March 2023.
+Stablecoins were excluded from `SUPPORTED_ASSETS` because a $1 peg makes price cards, charts and indicators uninteresting, but de-peg events are a real risk signal (USDC briefly hit ~$0.87 during the SVB collapse, March 2023).
 
-If implemented:
-- Add `usd-coin` (`USDCUSDT`) and `dai` (`DAIUSDT`) to `SUPPORTED_ASSETS` and `BINANCE_SYMBOL`. These are the ones with valid Binance pairs.
-- USDT itself cannot be added: it is the Binance quote currency — no `USDTUSDT` pair exists.
-- The primary alert use case is a simple `below` threshold (e.g. "notify me if USDC drops below $0.98").
-- Charts and indicators on a flat series are not useful; consider suppressing or marking them differently in the UI.
+Implemented:
+- `usd-coin` (`USDCUSDT`) added, in a new **Stablecoin** category. It is the most liquid stablecoin pair on Binance (~$2B/24h).
+- `evaluateProposals` skips stablecoins (`isStablecoin` in `coin-categories.ts`).
+- Users watch it with two existing alerts (`below 0.99`, `above 1.01`), documented in README and Help.
+
+Findings that shaped it:
+- **Quoted in USDT, not USD.** A USDT de-peg shows as USDC *above* 1 (and inflates every other price), so monitoring must be two-sided.
+- **DAI**: `DAIUSDT` is `BREAK` (checked 2026-12-17), so the original plan to add it is dropped. **USDT** has no pair, being the quote currency.
+- Other pairs trading today: FDUSD, USD1 (decent volume); USDe, TUSD (negligible volume). Not added.
+
+Deferred: a dedicated "outside band" alert kind (one rule instead of two; the existing `range` kind fires *inside* the band); hiding indicators for flat series.
 
 ### SUPPORTED_ASSETS maintenance: Binance symbol drift
 

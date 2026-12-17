@@ -49,6 +49,7 @@ export const BINANCE_SYMBOL: Record<string, string> = {
   sandbox: 'SANDUSDT',
   gala: 'GALAUSDT',
   worldcoin: 'WLDUSDT',
+  'usd-coin': 'USDCUSDT', // quoted in USDT: >1 can mean USDT weakness, <1 USDC weakness
 };
 
 export const toBinanceSymbol = (asset: string): string | null =>

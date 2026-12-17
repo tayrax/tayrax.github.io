@@ -6,7 +6,7 @@ import type { AssetId } from './config';
 // Browse categories for the CoinSelector. Hand-maintained (no market-data API):
 // every coin in SUPPORTED_ASSETS has exactly one category, enforced by the
 // Record<AssetId, …> type below.
-export const CATEGORIES = ['layer1', 'layer2', 'defi', 'infra', 'gaming', 'meme'] as const;
+export const CATEGORIES = ['layer1', 'layer2', 'defi', 'infra', 'gaming', 'meme', 'stablecoin'] as const;
 
 export type Category = (typeof CATEGORIES)[number];
 
@@ -17,6 +17,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   infra: 'Infra / AI',
   gaming: 'Gaming',
   meme: 'Meme',
+  stablecoin: 'Stablecoin',
 };
 
 export const ASSET_CATEGORY: Record<AssetId, Category> = {
@@ -67,7 +68,13 @@ export const ASSET_CATEGORY: Record<AssetId, Category> = {
   'sandbox': 'gaming',
   'gala': 'gaming',
   'worldcoin': 'infra',
+  'usd-coin': 'stablecoin',
 };
+
+// Stablecoins are tracked for de-peg monitoring only. Their price is nearly
+// flat, so indicator-driven trade proposals on them would be noise.
+export const isStablecoin = (asset: string): boolean =>
+  (ASSET_CATEGORY as Record<string, Category | undefined>)[asset] === 'stablecoin';
 
 // The candidates that belong to `category`, in their original order.
 export const assetsInCategory = (category: Category, candidates: readonly AssetId[]): AssetId[] =>

@@ -32,7 +32,7 @@
     </details>
     <details>
       <summary>Trade proposals</summary>
-      <p>When the indicators suggest a potential trade opportunity, the app logs a proposal on the <em>Logs</em> page. These are suggestions only — no orders are placed and no exchange account is needed. Each type of signal is rate-limited to one proposal per 30 minutes per coin to keep the log readable.</p>
+      <p>When the indicators suggest a potential trade opportunity, the app logs a proposal on the <em>Logs</em> page. These are suggestions only — no orders are placed and no exchange account is needed. Each type of signal is rate-limited to one proposal per 30 minutes per coin to keep the log readable. Stablecoins such as USDC never get proposals, because their price barely moves.</p>
     </details>
     <details>
       <summary>History</summary>
@@ -43,6 +43,10 @@
       <summary>Adding coins</summary>
       <p>Type in the <em>Add coin…</em> box to find a coin by name or by ticker symbol, for example <em>BNB</em>, <em>DOT</em> or <em>avalanche</em>. Each suggestion shows the coin's ticker. Press Enter to add the top match, or click any suggestion. You can follow up to 4 coins at a time, and Bitcoin is always included.</p>
       <p>Not sure what to type? Click a category above the search box, such as <em>Layer 1</em>, <em>DeFi</em> or <em>Meme</em>, to see the coins in it. Typing while a category is selected searches only that category. Click the category again to go back to searching everything. Each coin appears in one category only, so a coin that fits several is listed under its main use.</p>
+    </details>
+    <details>
+      <summary>Watching a stablecoin (USDC)</summary>
+      <p>A stablecoin is meant to stay at $1. You can add USDC (find it under the <em>Stablecoin</em> category) to be warned if it slips. Its price is shown against Tether (USDT), another dollar coin, rather than against the dollar itself. Below 1 means USDC is losing value; above 1 means Tether may be the one slipping, which would also make every other coin's price look slightly higher. To watch both sides, set two alerts on USDC: one <em>below 0.99</em> and one <em>above 1.01</em>. Don't use a <em>range</em> alert for this, because it fires while the price is inside the range. USDC counts toward your 4 coins, and its chart will look mostly flat.</p>
     </details>
     <details>
       <summary>Notifications</summary>
