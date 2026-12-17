@@ -59,9 +59,12 @@ const fetchFromBinance = async (asset: string, preset: HistoryPreset): Promise<O
 };
 
 export const fetchHistory = async (asset: string, preset: HistoryPreset): Promise<OHLCVCandle[]> => {
+  // An empty result is never cached (and an empty entry left by an older
+  // version is ignored): it usually means a temporary or listing problem, and
+  // caching it would hide the chart until the TTL expires (up to 48 h).
   const cached = await getCached(asset, preset);
-  if (cached) return cached;
+  if (cached && cached.length > 0) return cached;
   const candles = await fetchFromBinance(asset, preset);
-  await putCached(asset, preset, candles);
+  if (candles.length > 0) await putCached(asset, preset, candles);
   return candles;
 };

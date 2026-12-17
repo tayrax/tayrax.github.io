@@ -90,6 +90,32 @@ describe('fetchHistory — cache', () => {
     expect(result).toHaveLength(2);
     expect(putCachedMock).toHaveBeenCalledWith('bitcoin', '1W', result);
   });
+
+  it('does not cache an empty response from Binance', async () => {
+    fetchMock.mockResolvedValue(okResponse([]));
+    expect(await fetchHistory('bitcoin', '1W')).toEqual([]);
+    expect(putCachedMock).not.toHaveBeenCalled();
+  });
+
+  it('does not cache a response whose rows were all invalid', async () => {
+    fetchMock.mockResolvedValue(okResponse([row(0, 'bad'), row(60_000, '1', 'bad')]));
+    expect(await fetchHistory('bitcoin', '1W')).toEqual([]);
+    expect(putCachedMock).not.toHaveBeenCalled();
+  });
+
+  it('does not cache anything for an asset without a Binance symbol', async () => {
+    await fetchHistory('not-a-coin', '1W');
+    expect(putCachedMock).not.toHaveBeenCalled();
+  });
+
+  it('ignores an empty cached entry and refetches', async () => {
+    getCachedMock.mockResolvedValue([]);
+    fetchMock.mockResolvedValue(okResponse([row(0)]));
+    const result = await fetchHistory('bitcoin', '1W');
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(result).toHaveLength(1);
+    expect(putCachedMock).toHaveBeenCalledWith('bitcoin', '1W', result);
+  });
 });
 
 describe('fetchHistory — request', () => {

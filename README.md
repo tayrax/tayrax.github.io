@@ -81,7 +81,9 @@ chosen asset and time range. Available presets:
 Each preset fetches extra candles before the visible window (200 for 1D/1W/1M/6M/1Y,
 100 for 3D/3Y/5Y, 50 for ALL) so that RSI, MACD, and EMA values are fully warmed-up
 from the very first bar. All data is fetched in a single Binance REST call and
-cached in IndexedDB. The ↻ button forces a refresh, bypassing the cache. The ALL
+cached in IndexedDB. Empty results are never cached, so a coin or preset that
+returned no data (e.g. a temporary Binance problem) is fetched again the next
+time it's opened. The ↻ button forces a refresh, bypassing the cache. The ALL
 preset shows the complete monthly history available on Binance; for most assets
 this goes back to 2017–2018 rather than a full 10 years.
 
