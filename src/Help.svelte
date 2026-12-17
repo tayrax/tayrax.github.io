@@ -46,7 +46,7 @@
     </details>
     <details>
       <summary>Coin stuck on "waiting for data"</summary>
-      <p>Exchanges sometimes delist or rename a coin's trading pair. When that happens the coin's card keeps showing "waiting for data" instead of a price. To check, open <strong>System</strong> from the menu and run the <em>Binance pairs</em> test. It takes about 15 seconds and lists any coin whose pair is no longer listed or no longer trading. A coin marked <em>quiet</em> is still listed and simply had no trades during the test; try again later.</p>
+      <p>Exchanges sometimes delist or rename a coin's trading pair. When that happens the coin's card keeps showing "waiting for data" instead of a price. To check, open <strong>System</strong> from the menu and run the <em>Binance pairs</em> test. It takes about 15 seconds and lists any coin whose pair is no longer listed or no longer trading. A coin marked <em>quiet</em> is fine: it is still trading, just not very often, so no price change happened during the test. Its price card works normally and simply updates less frequently.</p>
       <p>When a coin can no longer be tracked, it is removed from the app. It disappears from your coin list, and any alerts you set for it are deleted. Coins that were renamed on the exchange (for example Polygon, Fantom and EOS) keep working under the same name in the app.</p>
     </details>
   </dl>

@@ -124,6 +124,13 @@ to 15 s. Each pair that stayed silent is then looked up via REST
 - **not trading** — the pair is listed but its status isn't `TRADING` (e.g. `BREAK`, how Binance usually keeps delisted pairs)
 - **quiet** — the pair is trading but had no ticks in the window (a warning, not a failure)
 
+Low-volume pairs (e.g. THETA, GRT, GALA, at a few thousand trades a day) are
+routinely reported as quiet. That's expected: the pair works in the app, its
+price just updates less often. The 15 s window is deliberate. Doubling it would
+roughly double the run time while still leaving the thinnest pairs quiet on most
+runs, and it would not change which pairs are reported as dead, because that
+verdict comes from the REST lookup, not the window.
+
 If the stream itself never connects, every pair is reported as "check failed"
 rather than being blamed individually. Fix dead pairs by updating `BINANCE_SYMBOL`.
 
