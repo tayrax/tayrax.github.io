@@ -5,17 +5,31 @@
   import type { AssetId } from '../lib/config';
   import { enabledAssets, toggleAsset } from '../lib/enabled-assets';
   import { searchAssets, toTicker } from '../lib/coin-search';
+  import { CATEGORIES, CATEGORY_LABEL, assetsInCategory } from '../lib/coin-categories';
+  import type { Category } from '../lib/coin-categories';
 
   let query = '';
+  let category: Category | null = null;
 
   $: atLimit = $enabledAssets.length >= MAX_ENABLED_ASSETS;
 
-  $: suggestions = query.trim() === '' || atLimit
+  $: available = SUPPORTED_ASSETS.filter(
+    (a) => a !== MANDATORY_ASSET && !$enabledAssets.includes(a)
+  );
+
+  $: inCategory = category === null ? available : assetsInCategory(category, available);
+
+  // With a category selected, an empty query lists the whole category;
+  // without one, nothing is suggested until the user types.
+  $: suggestions = atLimit
     ? []
-    : searchAssets(
-        query,
-        SUPPORTED_ASSETS.filter((a) => a !== MANDATORY_ASSET && !$enabledAssets.includes(a))
-      );
+    : query.trim() === ''
+      ? (category === null ? [] : inCategory)
+      : searchAssets(query, inCategory);
+
+  function toggleCategory(c: Category): void {
+    category = category === c ? null : c;
+  }
 
   function add(asset: AssetId): void {
     if (atLimit) return;
@@ -52,6 +66,19 @@
   {#if atLimit}
     <p class="limit-msg">Max {MAX_ENABLED_ASSETS} coins enabled. Remove one to add another.</p>
   {:else}
+    <div class="categories" role="group" aria-label="Browse by category">
+      {#each CATEGORIES as c}
+        <button
+          type="button"
+          class="category"
+          class:active={category === c}
+          aria-pressed={category === c}
+          on:click={() => toggleCategory(c)}
+        >
+          {CATEGORY_LABEL[c]}
+        </button>
+      {/each}
+    </div>
     <div class="search-row">
       <input
         type="text"
@@ -72,6 +99,8 @@
             </li>
           {/each}
         </ul>
+      {:else if category !== null && inCategory.length === 0}
+        <p class="empty-msg">All {CATEGORY_LABEL[category]} coins are already enabled.</p>
       {/if}
     </div>
   {/if}
@@ -138,6 +167,39 @@
   .limit-msg {
     margin: 0;
     font-size: var(--text-base);
+    color: var(--color-text-dim);
+  }
+
+  .categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .category {
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    padding: 0.15rem 0.55rem;
+    font: inherit;
+    font-size: var(--text-sm);
+    color: var(--color-text-dim);
+    cursor: pointer;
+  }
+
+  .category:hover {
+    color: var(--color-text-secondary);
+  }
+
+  .category.active {
+    background: #1e2a3a;
+    border-color: #2563eb;
+    color: #7eb8f7;
+  }
+
+  .empty-msg {
+    margin: 0.4rem 0 0;
+    font-size: var(--text-sm);
     color: var(--color-text-dim);
   }
 

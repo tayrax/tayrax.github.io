@@ -150,3 +150,56 @@ describe('CoinSelector — search', () => {
     expect(get(enabledAssets)).toContain('avalanche');
   });
 });
+
+// ---------------------------------------------------------------------------
+// categories — browse
+// ---------------------------------------------------------------------------
+describe('CoinSelector — categories', () => {
+  const categoryButton = (container: HTMLElement, label: string): HTMLButtonElement => {
+    const btn = Array.from(container.querySelectorAll<HTMLButtonElement>('.categories button')).find(
+      (b) => b.textContent?.trim() === label,
+    );
+    if (!btn) throw new Error(`no category button "${label}"`);
+    return btn;
+  };
+
+  it('lists the whole category when a chip is clicked with an empty query', async () => {
+    const { container } = render(CoinSelector);
+    await fireEvent.click(categoryButton(container, 'Meme'));
+    expect(suggestionIds(container)).toEqual(['dogecoin', 'shiba-inu']);
+    expect(categoryButton(container, 'Meme')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('clicking the active chip again turns the filter off', async () => {
+    const { container } = render(CoinSelector);
+    await fireEvent.click(categoryButton(container, 'Meme'));
+    await fireEvent.click(categoryButton(container, 'Meme'));
+    expect(container.querySelector('.suggestions')).not.toBeInTheDocument();
+    expect(categoryButton(container, 'Meme')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('typing narrows the search to the selected category', async () => {
+    const { container } = render(CoinSelector);
+    const input = container.querySelector('input') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'coin' } });
+    expect(suggestionIds(container)).toContain('binance-coin');
+    await fireEvent.click(categoryButton(container, 'Meme'));
+    expect(suggestionIds(container)).toEqual(['dogecoin']);
+  });
+
+  it('does not list enabled coins under a category', async () => {
+    toggleAsset('dogecoin');
+    const { container } = render(CoinSelector);
+    await fireEvent.click(categoryButton(container, 'Meme'));
+    expect(suggestionIds(container)).toEqual(['shiba-inu']);
+  });
+
+  it('says so when every coin in the category is already enabled', async () => {
+    toggleAsset('dogecoin');
+    toggleAsset('shiba-inu');
+    const { container, getByText } = render(CoinSelector);
+    await fireEvent.click(categoryButton(container, 'Meme'));
+    expect(container.querySelector('.suggestions')).not.toBeInTheDocument();
+    expect(getByText(/All Meme coins are already enabled/)).toBeInTheDocument();
+  });
+});

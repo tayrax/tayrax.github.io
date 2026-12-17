@@ -112,6 +112,13 @@ first, then names or tickers that start with what you typed, then names that
 contain it (`searchAssets` in `src/lib/coin-search.ts`). Enter adds the top
 suggestion. Up to 4 coins can be enabled at once; Bitcoin is always on.
 
+Above the search box, category chips (Layer 1, Layer 2, DeFi, Infra / AI,
+Gaming, Meme) let you browse without knowing what to type: click one to list
+its coins, type to narrow within it, click it again to clear. Each coin belongs
+to exactly one category. The list is maintained by hand in
+`src/lib/coin-categories.ts`, so placements are a judgment call (e.g. Injective
+is listed as Layer 1, not DeFi).
+
 ### Notifications
 
 When an alert fires, the app shows a system notification (after you allow

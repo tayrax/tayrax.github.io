@@ -43,6 +43,7 @@
     <details>
       <summary>Adding coins</summary>
       <p>Type in the <em>Add coin…</em> box to find a coin by name or by ticker symbol, for example <em>BNB</em>, <em>DOT</em> or <em>avalanche</em>. Each suggestion shows the coin's ticker. Press Enter to add the top match, or click any suggestion. You can follow up to 4 coins at a time, and Bitcoin is always included.</p>
+      <p>Not sure what to type? Click a category above the search box, such as <em>Layer 1</em>, <em>DeFi</em> or <em>Meme</em>, to see the coins in it. Typing while a category is selected searches only that category. Click the category again to go back to searching everything. Each coin appears in one category only, so a coin that fits several is listed under its main use.</p>
     </details>
     <details>
       <summary>Notifications</summary>
