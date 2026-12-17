@@ -171,7 +171,7 @@ describe('HISTORY_PRESETS / CACHE_TTL_MS', () => {
     expect(mod.CACHE_TTL_MS['6M']).toBe(24 * H);
     expect(mod.CACHE_TTL_MS['1Y']).toBe(24 * H);
     expect(mod.CACHE_TTL_MS['3Y']).toBe(24 * H);
-    expect(mod.CACHE_TTL_MS['5Y']).toBe(48 * H);
+    expect(mod.CACHE_TTL_MS['5Y']).toBe(24 * H);
     expect(mod.CACHE_TTL_MS['ALL']).toBe(48 * H);
   });
 });

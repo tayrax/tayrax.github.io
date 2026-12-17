@@ -11,6 +11,9 @@ const DB_NAME = 'tayrax-history';
 const DB_VERSION = 2;
 const STORE_NAME = 'candles';
 
+// TTL follows the preset's candle interval (see PRESET_CONFIG in history-fetch.ts):
+// presets that share an interval share a TTL, so the still-forming last candle
+// is equally fresh on both (e.g. 3Y and 5Y both use 1w candles).
 export const CACHE_TTL_MS: Record<HistoryPreset, number> = {
   '1D':  5  * 60 * 1000,
   '3D':  5  * 60 * 1000,
@@ -19,7 +22,7 @@ export const CACHE_TTL_MS: Record<HistoryPreset, number> = {
   '6M':  24 * 60 * 60 * 1000,
   '1Y':  24 * 60 * 60 * 1000,
   '3Y':  24 * 60 * 60 * 1000,
-  '5Y':  48 * 60 * 60 * 1000,
+  '5Y':  24 * 60 * 60 * 1000,
   'ALL': 48 * 60 * 60 * 1000,
 };
 
