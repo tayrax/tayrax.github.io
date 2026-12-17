@@ -5,3 +5,4 @@ dist
 .vite
 *.log
 *.swp
+.claude.local.md
