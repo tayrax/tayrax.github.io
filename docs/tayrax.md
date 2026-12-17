@@ -183,9 +183,9 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 ### Unit tests (current)
 Pure functions and Svelte store integration tests live alongside source files as `*.test.ts`. Framework: Vitest + jsdom. Run with `npm test`.
 
-Covered: alerts, backfill, candles, candle patterns, indicators, indicator signals, logs, prices, proposals, support/resistance, SW update, symbol check, symbols, volumes.
+Covered: alerts, backfill, candles, candle patterns, enabled assets (`findUnsupportedAssets`), indicators, indicator signals, logs, prices, proposals, support/resistance, SW update, symbol check, symbols, volumes, and the three WebSocket feeds (`websocket.ts`, `binance-price.ts`, `binance.ts`): URL building, message parsing, status transitions, stop/restart, and the reconnect backoff (500 ms doubling, 30 s cap, reset only after 10 s of stable connection).
 
-Not yet covered: the WebSocket feeds (`websocket.ts`, `binance-price.ts`, `binance.ts`, including reconnect backoff), `enabled-assets.ts`, `history-cache.ts`, `history-fetch.ts`, `notifications.ts`.
+Not yet covered: the rest of `enabled-assets.ts` (toggle, persistence, grace-period pruning), `history-cache.ts`, `history-fetch.ts`, `notifications.ts`.
 
 ### Component tests (current)
 `@testing-library/svelte` tests for `PriceCard`, `AlertForm`, `AlertList` and `CoinSelector`, plus app-level smoke tests (`App.test.ts`, `App.update-badge.test.ts`) and `Logs.test.ts`. Tests rendering, user interactions, and store-driven updates.
