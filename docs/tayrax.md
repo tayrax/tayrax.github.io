@@ -158,11 +158,17 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 - Per-asset+interval+signal cooldown (`PROPOSAL_COOLDOWN_MS`, 30 min) prevents flooding the log
 - No exchange account or API key needed
 
-**Phase 3b — Order execution (future, requires exchange API key):**
+**Phase 3b — Order execution (on hold, requires exchange API key):**
 - Connect to exchange account via API key (Binance, Kraken, or Coinbase)
 - Replace `logAction` call in proposal evaluation with an actual order submission
 - User reviews open proposals and confirms/dismisses before orders execute
 - Order history and basic P&L tracking
+
+> **On hold (decided 2026-12-17).** Phase 3b is deliberately postponed; no work is planned on it for now. When it is picked up, start with a short design write-up before any code. It should answer:
+> - **API key storage:** with no backend, the exchange key lives in the browser. Compare: key entered per session and kept only in memory; encrypted at rest with a user passphrase (Web Crypto); restricting the key on the exchange side (trade-only, no withdrawals, IP allowlist where possible). `CLAUDE.md` requires flagging any sensitive data before it goes into `localStorage`.
+> - **Which exchange first:** Binance fits best (already the data source), but check whether its signed REST endpoints accept browser requests (CORS) for the needed calls.
+> - **Confirm/dismiss flow:** how a proposal from `proposals.ts` becomes a user-confirmed order, and the new `LogKind` entries (trade confirmed, cancelled, order placed, filled).
+> - **Safety limits** before any real order: max order size, a per-session enable switch, and testnet / paper mode first.
 
 ---
 
