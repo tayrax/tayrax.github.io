@@ -223,7 +223,7 @@
   </div>
   <div class="right">
     {#if $updateWaiting}
-      <button class="update-btn" type="button" on:click={applyUpdate}>update</button>
+      <button class="update-btn" type="button" on:click={() => applyUpdate()}>update</button>
     {/if}
     <div class="status" class:open={status === 'open'} class:closed={status === 'closed'}>
       {status}

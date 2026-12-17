@@ -34,10 +34,10 @@ export function watchForUpdates(registration: ServiceWorkerRegistration): void {
   setInterval(() => { reg?.update().catch(() => null); }, SW_UPDATE_INTERVAL_MS);
 }
 
-export function applyUpdate(): void {
+export function applyUpdate(reload: () => void = () => location.reload()): void {
   const waiting = reg?.waiting;
   if (!waiting) return;
   _updateWaiting.set(false);
   waiting.postMessage('SKIP_WAITING');
-  navigator.serviceWorker.addEventListener('controllerchange', () => { location.reload(); }, { once: true });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { reload(); }, { once: true });
 }

@@ -194,10 +194,9 @@ describe('sw-update — applyUpdate', () => {
   it('posts SKIP_WAITING to the waiting SW and resets the store to false', async () => {
     vi.resetModules();
     stubNavSW({});
-    vi.stubGlobal('location', { reload: vi.fn() });
     const { watchForUpdates, applyUpdate, updateWaiting } = await import('./sw-update') as {
       watchForUpdates: (r: ServiceWorkerRegistration) => void;
-      applyUpdate: () => void;
+      applyUpdate: (reload?: () => void) => void;
       updateWaiting: Readable<boolean>;
     };
     const reg = makeReg();
@@ -205,7 +204,7 @@ describe('sw-update — applyUpdate', () => {
     reg.waiting = waiting;
     watchForUpdates(reg as unknown as ServiceWorkerRegistration);
     expect(get(updateWaiting)).toBe(true);
-    applyUpdate();
+    applyUpdate(vi.fn());
     expect(waiting.postMessage).toHaveBeenCalledWith('SKIP_WAITING');
     expect(get(updateWaiting)).toBe(false);
   });
@@ -214,15 +213,14 @@ describe('sw-update — applyUpdate', () => {
     vi.resetModules();
     const navSW = stubNavSW({});
     const reloadMock = vi.fn();
-    vi.stubGlobal('location', { reload: reloadMock });
     const { watchForUpdates, applyUpdate } = await import('./sw-update') as {
       watchForUpdates: (r: ServiceWorkerRegistration) => void;
-      applyUpdate: () => void;
+      applyUpdate: (reload?: () => void) => void;
     };
     const reg = makeReg();
     reg.waiting = makeSW('installed');
     watchForUpdates(reg as unknown as ServiceWorkerRegistration);
-    applyUpdate();
+    applyUpdate(reloadMock);
     navSW._fire('controllerchange');
     expect(reloadMock).toHaveBeenCalledOnce();
   });
