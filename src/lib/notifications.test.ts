@@ -2,7 +2,7 @@
 // See LICENSE file.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { currentPermission, requestPermission, notify } from './notifications';
+import { currentPermission, requestPermission, notify, NOTIFICATION_ICON } from './notifications';
 
 // jsdom has no Notification API. This fake records every constructed
 // notification and lets each test set the permission and the prompt result.
@@ -82,51 +82,121 @@ describe('requestPermission', () => {
 // ---------------------------------------------------------------------------
 // notify
 // ---------------------------------------------------------------------------
-describe('notify', () => {
-  it('shows a notification with the title, body and app icon when permission is granted', () => {
+
+// Installs a navigator whose service worker registration (if any) records
+// showNotification calls.
+type ShowCall = { title: string; options: NotificationOptions };
+const withServiceWorker = (opts: { registered?: boolean; showFails?: boolean; lookupFails?: boolean } = {}) => {
+  const shown: ShowCall[] = [];
+  const registration = {
+    showNotification: vi.fn(async (title: string, options: NotificationOptions = {}) => {
+      if (opts.showFails) throw new TypeError('showNotification failed');
+      shown.push({ title, options });
+    }),
+  };
+  const getRegistration = vi.fn(async () => {
+    if (opts.lookupFails) throw new DOMException('insecure', 'SecurityError');
+    return opts.registered === false ? undefined : registration;
+  });
+  vi.stubGlobal('navigator', { serviceWorker: { getRegistration } });
+  return { shown, registration, getRegistration };
+};
+const withoutServiceWorkerApi = (): void => {
+  vi.stubGlobal('navigator', {});
+};
+
+const ANDROID_ERROR = new TypeError(
+  "Failed to construct 'Notification': Illegal constructor. Use ServiceWorkerRegistration.showNotification() instead.",
+);
+
+describe('notify — via the service worker', () => {
+  beforeEach(() => {
     FakeNotification.permission = 'granted';
-    notify('BTC above 100k', 'bitcoin is now 100,250');
+  });
+
+  it('shows the notification through the service worker registration when there is one', async () => {
+    const sw = withServiceWorker();
+    await notify('BTC above 100k', 'bitcoin is now 100,250', 'alert:a1');
+    expect(sw.shown).toEqual([
+      { title: 'BTC above 100k', options: { body: 'bitcoin is now 100,250', icon: NOTIFICATION_ICON, tag: 'alert:a1' } },
+    ]);
+    expect(FakeNotification.instances).toHaveLength(0);
+  });
+
+  it('works where the Notification constructor is rejected (Chrome on Android)', async () => {
+    FakeNotification.throwOnConstruct = ANDROID_ERROR;
+    const sw = withServiceWorker();
+    await notify('t', 'b', 'alert:a1');
+    expect(sw.shown).toHaveLength(1);
+  });
+
+  it('falls back to the constructor when showNotification fails', async () => {
+    withServiceWorker({ showFails: true });
+    await notify('t', 'b', 'alert:a1');
+    expect(FakeNotification.instances).toHaveLength(1);
+  });
+});
+
+describe('notify — without a service worker', () => {
+  beforeEach(() => {
+    FakeNotification.permission = 'granted';
+  });
+
+  it.each([
+    ['no service worker is registered (dev mode)', () => void withServiceWorker({ registered: false })],
+    ['the browser has no service worker API', withoutServiceWorkerApi],
+    ['looking up the registration throws', () => void withServiceWorker({ lookupFails: true })],
+  ])('uses the Notification constructor when %s', async (_label, install) => {
+    install();
+    await notify('BTC above 100k', 'bitcoin is now 100,250', 'alert:a1');
     expect(FakeNotification.instances).toHaveLength(1);
     const [n] = FakeNotification.instances;
     expect(n.title).toBe('BTC above 100k');
-    expect(n.options).toMatchObject({ body: 'bitcoin is now 100,250', icon: '/tayrax-logo.svg' });
+    expect(n.options).toEqual({ body: 'bitcoin is now 100,250', icon: NOTIFICATION_ICON, tag: 'alert:a1' });
   });
 
-  // Current behaviour: every notification shares one tag, so the browser
-  // replaces the previous one. Two alerts firing together leave only the last
-  // one visible.
-  it('uses the same tag for every notification (later ones replace earlier ones)', () => {
+  it('does not throw when the constructor is rejected and there is no service worker', async () => {
+    withServiceWorker({ registered: false });
+    FakeNotification.throwOnConstruct = ANDROID_ERROR;
+    await expect(notify('t', 'b', 'alert:a1')).resolves.toBeUndefined();
+    expect(FakeNotification.instances).toHaveLength(0);
+  });
+});
+
+describe('notify — tags', () => {
+  beforeEach(() => {
     FakeNotification.permission = 'granted';
-    notify('a', '1');
-    notify('b', '2');
-    expect(FakeNotification.instances.map((n) => n.options.tag)).toEqual(['tayrax', 'tayrax']);
   });
 
-  it.each(['default', 'denied'] as const)('does nothing when permission is %s', (p) => {
+  it('passes the caller\'s tag through, so different alerts get different tags', async () => {
+    const sw = withServiceWorker();
+    await notify('a', '1', 'alert:a1');
+    await notify('b', '2', 'alert:a2');
+    await notify('c', '3', 'alert:a1');
+    expect(sw.shown.map((c) => c.options.tag)).toEqual(['alert:a1', 'alert:a2', 'alert:a1']);
+  });
+});
+
+describe('notify — permission', () => {
+  it.each(['default', 'denied'] as const)('does nothing when permission is %s', async (p) => {
     FakeNotification.permission = p;
-    notify('t', 'b');
+    const sw = withServiceWorker();
+    await notify('t', 'b', 'x');
+    expect(sw.getRegistration).not.toHaveBeenCalled();
+    expect(sw.shown).toHaveLength(0);
     expect(FakeNotification.instances).toHaveLength(0);
   });
 
-  it('never prompts for permission by itself', () => {
-    notify('t', 'b');
+  it('never prompts for permission by itself', async () => {
+    withServiceWorker();
+    await notify('t', 'b', 'x');
     expect(FakeNotification.requestPermission).not.toHaveBeenCalled();
   });
 
-  it('does nothing when the browser has no Notification API', () => {
+  it('does nothing when the browser has no Notification API', async () => {
     unsupported();
-    expect(() => notify('t', 'b')).not.toThrow();
-  });
-
-  // Current behaviour: Chrome on Android throws "Illegal constructor" and only
-  // supports ServiceWorkerRegistration.showNotification(). The error is
-  // swallowed, so no notification is shown there and nothing is reported.
-  it('swallows the constructor error browsers throw when only service-worker notifications are allowed', () => {
-    FakeNotification.permission = 'granted';
-    FakeNotification.throwOnConstruct = new TypeError(
-      "Failed to construct 'Notification': Illegal constructor. Use ServiceWorkerRegistration.showNotification() instead.",
-    );
-    expect(() => notify('t', 'b')).not.toThrow();
-    expect(FakeNotification.instances).toHaveLength(0);
+    const sw = withServiceWorker();
+    await expect(notify('t', 'b', 'x')).resolves.toBeUndefined();
+    expect(sw.getRegistration).not.toHaveBeenCalled();
   });
 });

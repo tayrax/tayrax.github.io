@@ -111,7 +111,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
   - ✅ Price range (`range`)
   - ✅ % change /1h (`pctChange`) — backed by a 1h rolling history ring buffer in `src/lib/prices.ts`
   - ✅ Volume spike /1m (`volumeSpike`) — latest base volume ÷ median of previous ≥ multiplier (see `src/lib/volumes.ts`; requires ≥10 closed candles of warm-up)
-- ✅ Browser push notifications via Web Notifications API (`src/lib/notifications.ts`)
+- ✅ Browser notifications (`src/lib/notifications.ts`). Since 2026-12-17 they're shown through the service worker when available (needed on Chrome for Android), with one tag per alert so simultaneous alerts don't replace each other, and a `notificationclick` handler in `sw.js` that focuses or opens the app
 - ✅ PWA: `static/manifest.json` + `static/sw.js` (stale-while-revalidate shell cache, last price snapshot persisted to `localStorage`, "cached" badge on stale cards)
 - ✅ GitHub Pages deploy (`.github/workflows/deploy.yml`) — originally on every push to `main`; now triggered only by pushing a `release/<version>` tag. `check.yml` runs `make ci-check` on pushes and PRs to `main`
 - ✅ SW update badge — the app polls for a new service worker every 30 minutes and shows an **update** badge in the header; clicking it activates the new version and reloads
@@ -187,7 +187,7 @@ Covered: alerts, backfill, candles, candle patterns, enabled assets (load/fallba
 
 Also covered: the History data layer. `history-cache.ts` is tested against an in-memory IndexedDB fake defined in its test file (no extra dependency): TTL expiry, keying, schema upgrade, connection reuse, and never throwing. `history-fetch.ts` is tested with the cache mocked: cache-first flow, request URL per preset, row parsing, errors, and `PRESET_CONFIG` invariants (≤ 1000 candles per request, ≥ 34 warm-up candles for MACD).
 
-Also covered: `notifications.ts` (permission states, prompt only when undecided, notify only when granted, unsupported browsers). Every `src/lib` module with logic now has unit tests; `chart-annotations.ts`, `config.ts` and `provider.ts` are types and constants only.
+Also covered: `notifications.ts` (permission states, prompt only when undecided, notify only when granted, service-worker path with constructor fallback, per-alert tags, unsupported browsers). Not unit-tested: the `notificationclick` handler in `static/sw.js` (no SW test harness). Every `src/lib` module with logic now has unit tests; `chart-annotations.ts`, `config.ts` and `provider.ts` are types and constants only.
 
 ### Component tests (current)
 `@testing-library/svelte` tests for `PriceCard`, `AlertForm`, `AlertList` and `CoinSelector`, plus app-level smoke tests (`App.test.ts`, `App.update-badge.test.ts`) and `Logs.test.ts`. Tests rendering, user interactions, and store-driven updates.

@@ -41,6 +41,10 @@
       <p>Below the chart is an <strong>Analysis</strong> panel with three on-demand tools. <em>Candle Patterns</em> scans for classic formations such as Hammer, Engulfing, Morning Star, and Three White Soldiers, marking each match with a small triangle above or below the relevant candle. <em>Support &amp; Resistance</em> identifies price levels where the chart reversed or stalled at least twice and draws dashed lines across the chart. <em>Indicator Signals</em> highlights candles where two or more indicators fired at the same point — for example, RSI oversold plus a MACD bullish cross. Each result shows a confidence rating. Adjust the indicator periods in the ⚙ panel before running an analysis to use your preferred settings. Results are cleared automatically when you change asset or time range.</p>
     </details>
     <details>
+      <summary>Notifications</summary>
+      <p>When one of your alerts fires, the app can show a system notification. Allow notifications when asked to turn this on. Each alert gets its own notification, so several alerts firing at once are all shown. If the same alert fires again, its new notification replaces the old one. Clicking a notification brings the app to the front, or opens it.</p>
+    </details>
+    <details>
       <summary>App updates</summary>
       <p>The app silently checks for updates every 30 minutes. When a new version is ready, an <em>update</em> badge appears in the top-right corner. Click it to reload — otherwise the current version keeps running until you close the tab.</p>
     </details>

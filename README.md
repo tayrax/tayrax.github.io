@@ -103,6 +103,20 @@ All three modes produce a confidence badge (Low / Medium / High / Strong). The a
 uses the same indicator periods currently set in the ⚙ panel. Results are ephemeral —
 cleared when the asset or preset changes.
 
+### Notifications
+
+When an alert fires, the app shows a system notification (after you allow
+notifications). Each alert rule has its own notification tag (`alert:<id>`):
+several alerts firing together each get their own notification, and an alert
+that fires again replaces its own previous notification instead of stacking
+duplicates.
+
+Notifications are shown through the service worker
+(`registration.showNotification`) when one is registered. That's required on
+Chrome for Android, which rejects `new Notification()`. Without a service
+worker (e.g. `npm run dev`), the page-level `Notification` constructor is used.
+Clicking a notification focuses the open app window, or opens one.
+
 ### App updates
 
 The app checks for a new version every **30 minutes** by polling the service

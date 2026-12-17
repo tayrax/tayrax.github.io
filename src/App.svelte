@@ -111,7 +111,7 @@
       );
       if (!hit) continue;
       markFired(alert.id, now);
-      notify(`tayrax · ${alert.asset}`, hit.message);
+      void notify(`tayrax · ${alert.asset}`, hit.message, `alert:${alert.id}`);
       logAction({
         kind: 'alertDispatched',
         asset: alert.asset,
