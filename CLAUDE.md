@@ -8,7 +8,7 @@ Guidelines for working on this project. Read `docs/tayrax.md` for the full produ
 
 **tayrax** is a crypto monitoring and trading assistant PWA.
 - Real-time price data via WebSocket (CoinCap, Binance)
-- Background market data via REST (CoinGecko)
+- Historical and backfill market data via REST (Binance)
 - No backend — runs entirely in the browser
 - Hosted at `tayrax.github.io`
 
@@ -85,7 +85,6 @@ tayrax/
 ├── svelte.config.js
 ├── tsconfig.json
 ├── docs/tayrax.md            # Product plan and roadmap
-├── docs/plan.md              # Short-term to-do queue for upcoming sessions (remove items when done)
 └── CLAUDE.md                 # This file
 ```
 
@@ -111,12 +110,13 @@ The project is built incrementally. Do not implement features from a later phase
 | API | Usage | Notes |
 |---|---|---|
 | CoinCap WebSocket | Real-time prices | `wss://ws.coincap.io/prices?assets=...` |
-| Binance WebSocket | Candlesticks, order book | `wss://stream.binance.com:9443/ws/...` |
-| CoinGecko REST | Asset list, market cap, history | 50 req/min on free key |
+| Binance WebSocket | Real-time prices, candlesticks | `wss://stream.binance.com:9443/ws/...` |
+| Binance REST | Candle backfill, History view, pair checks | `https://api.binance.com/api/v3/...` |
 
 - Both CoinCap and Binance allow direct browser requests (CORS is open for public endpoints)
 - No proxy or backend needed for public market data
 - For Phase 3+, exchange API keys must **never** be hardcoded or committed to git
+- CoinGecko is **not used** (dropped 2026-12-17): Binance covers prices, candles and history. Don't add it back without a concrete feature that needs it (e.g. market cap, coin categories); see `docs/tayrax.md` → Data Sources.
 - Check a Binance pair: `curl -s 'https://api.binance.com/api/v3/exchangeInfo?symbol=POLUSDT'` (status `TRADING` / `BREAK`; error `-1121` = not listed). 24h trade counts: `/api/v3/ticker/24hr?symbols=["THETAUSDT","GRTUSDT"]` (URL-encode the brackets).
 
 ---

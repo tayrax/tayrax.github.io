@@ -69,14 +69,14 @@ tayrax/
 |---|---|---|
 | [CoinCap](https://docs.coincap.io/) | Real-time prices for most assets | WebSocket + REST |
 | [Binance](https://binance-docs.github.io/apidocs/spot/en/) | Real-time tickers, order book, candlesticks | WebSocket + REST |
-| [CoinGecko](https://www.coingecko.com/api/documentation) | Market data, rankings, asset list | REST only |
+| [CoinGecko](https://www.coingecko.com/api/documentation) | Market data, rankings, asset list (not used) | REST only |
 | [Kraken](https://docs.kraken.com/api/) | Alternative exchange data | WebSocket + REST |
 
 ### Current usage
 - **Binance WebSocket** → real-time prices (`@miniTicker`, default `PRICE_PROVIDER`) and live candles for all chart intervals (combined kline stream)
 - **Binance REST** → candle backfill on startup and History view data (`/api/v3/klines`)
 - **CoinCap WebSocket** → alternative real-time price provider (`PRICE_PROVIDER = 'coincap'`)
-- **CoinGecko REST** → not used yet; candidate for background data (market cap, full asset list)
+- **CoinGecko REST** → dropped (decided 2026-12-17). Binance covers everything the app needs today. Revisit only if a feature needs data Binance lacks, such as market cap/rank on price cards or coin categories for the CoinSelector; that would also mean planning around the free-tier rate limit and, if a key is used, how to store it.
 - **Kraken** → not used; listed as an alternative exchange
 
 ### Asset coverage
@@ -201,7 +201,7 @@ Full browser automation with [Playwright](https://playwright.dev) was considered
 
 - CORS: Binance and CoinCap allow direct browser requests — no proxy needed for public data
 - WebSocket reconnection logic is required (auto-reconnect on disconnect)
-- CoinGecko free tier: 30 req/min without key, 50 req/min with free API key
+- CoinGecko (not used): free tier is 30 req/min without key, 50 req/min with free API key
 - For Phase 3+: exchange API keys must be stored securely (never committed to git)
 - Altcoins = all cryptocurrencies that are not Bitcoin (Ethereum, Solana, Cardano, XRP, DOGE, etc.)
 
