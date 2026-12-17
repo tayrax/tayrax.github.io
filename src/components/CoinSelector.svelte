@@ -4,6 +4,7 @@
   import { SUPPORTED_ASSETS, MANDATORY_ASSET, MAX_ENABLED_ASSETS } from '../lib/config';
   import type { AssetId } from '../lib/config';
   import { enabledAssets, toggleAsset } from '../lib/enabled-assets';
+  import { searchAssets, toTicker } from '../lib/coin-search';
 
   let query = '';
 
@@ -11,10 +12,9 @@
 
   $: suggestions = query.trim() === '' || atLimit
     ? []
-    : SUPPORTED_ASSETS.filter(
-        (a) => a !== MANDATORY_ASSET &&
-          !$enabledAssets.includes(a) &&
-          a.includes(query.trim().toLowerCase())
+    : searchAssets(
+        query,
+        SUPPORTED_ASSETS.filter((a) => a !== MANDATORY_ASSET && !$enabledAssets.includes(a))
       );
 
   function add(asset: AssetId): void {
@@ -56,7 +56,7 @@
       <input
         type="text"
         class="search-input"
-        placeholder="Add coin…"
+        placeholder="Add coin… (name or ticker)"
         bind:value={query}
         on:keydown={handleKeydown}
         autocomplete="off"
@@ -66,7 +66,9 @@
         <ul class="suggestions" role="listbox">
           {#each suggestions as asset}
             <li role="option" aria-selected="false">
-              <button type="button" on:click={() => add(asset)}>{asset}</button>
+              <button type="button" on:click={() => add(asset)}>
+                {asset}{#if toTicker(asset)}{" "}<span class="ticker">{toTicker(asset)}</span>{/if}
+              </button>
             </li>
           {/each}
         </ul>
@@ -191,6 +193,12 @@
     font-size: 0.85rem;
     color: var(--color-text-secondary);
     cursor: pointer;
+  }
+
+  .ticker {
+    margin-left: 0.25rem;
+    font-size: var(--text-sm);
+    color: var(--color-text-faint);
   }
 
   .suggestions li button:hover {

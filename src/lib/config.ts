@@ -65,6 +65,11 @@ export const PRICE_HISTORY_WINDOW_MS = 60 * 60 * 1000;
 
 export const PRICE_TICK_MIN_INTERVAL_MS = 5_000;
 
+// A price card is flagged as a possible dead pair when the feed has been open
+// this long without a single price for that coin. Generous on purpose: the
+// thinnest supported pairs trade only every ~40 s on average.
+export const PAIR_SILENT_AFTER_MS = 10 * 60 * 1000;
+
 export const ALERT_COOLDOWN_MS = 5 * 60 * 1000;
 
 export const PROPOSAL_COOLDOWN_MS = 30 * 60 * 1000;

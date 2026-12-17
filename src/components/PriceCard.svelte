@@ -4,10 +4,14 @@
   import { onDestroy } from 'svelte';
   import type { PriceState } from '../lib/prices';
   import { pctChangeOverWindow } from '../lib/prices';
+  import { isPairSilent } from '../lib/pair-health';
 
   export let asset: string;
   export let state: PriceState | undefined;
   export let selected = false;
+  // When the price feed last opened (null while disconnected). Used to tell a
+  // dead exchange pair from a network problem.
+  export let feedOpenSince: number | null = null;
 
   const STALE_AFTER_MS = 30_000;
 
@@ -18,6 +22,7 @@
   $: pct = state ? pctChangeOverWindow(state) : null;
   $: ageMs = state ? now - state.updatedAt : null;
   $: stale = ageMs !== null && ageMs > STALE_AFTER_MS;
+  $: silent = isPairSilent({ feedOpenSince, lastUpdate: state?.updatedAt ?? null, now });
   $: direction =
     state && state.prevPrice !== null
       ? state.price > state.prevPrice
@@ -61,6 +66,12 @@
   {:else}
     <div class="price muted">—</div>
     <div class="meta muted">waiting for data</div>
+  {/if}
+  {#if silent}
+    <div class="silent-hint" role="status">
+      No price for 10+ min while connected. This coin's trading pair may have been
+      delisted or renamed. Run <strong>System → Binance pairs</strong> to check.
+    </div>
   {/if}
 </button>
 
@@ -114,4 +125,14 @@
   .meta .up { color: #4ade80; }
   .meta .down { color: #f87171; }
   .muted { color: #777; }
+  .silent-hint {
+    margin-top: 0.6rem;
+    padding: 0.4rem 0.55rem;
+    font-size: var(--text-sm);
+    line-height: 1.4;
+    color: #fbbf24;
+    background: #2d2310;
+    border: 1px solid #4a3714;
+    border-radius: var(--radius-sm);
+  }
 </style>

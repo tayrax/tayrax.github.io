@@ -103,6 +103,15 @@ All three modes produce a confidence badge (Low / Medium / High / Strong). The a
 uses the same indicator periods currently set in the ⚙ panel. Results are ephemeral —
 cleared when the asset or preset changes.
 
+### Adding coins
+
+Coins are added from the **Add coin…** search on the dashboard. It matches the
+coin's name (its internal id, e.g. `binance-coin`) or its ticker (`BNB`), case
+insensitive, and shows the ticker next to each suggestion. Exact matches come
+first, then names or tickers that start with what you typed, then names that
+contain it (`searchAssets` in `src/lib/coin-search.ts`). Enter adds the top
+suggestion. Up to 4 coins can be enabled at once; Bitcoin is always on.
+
 ### Notifications
 
 When an alert fires, the app shows a system notification (after you allow
@@ -129,7 +138,16 @@ old version continues running until the next full page reload.
 
 Each coin is streamed through a fixed Binance pair (`BINANCE_SYMBOL` in
 `src/lib/symbols.ts`). If Binance delists or renames a pair, the coin's card
-shows "waiting for data" indefinitely; the app does not raise an error.
+stops receiving prices: it shows "waiting for data", or a **cached** badge with
+the last price from an earlier session.
+
+When the price feed has been connected for 10 minutes
+(`PAIR_SILENT_AFTER_MS`) and a coin still hasn't received a single price in
+that time, its card shows a yellow hint suggesting the pair may be dead and
+pointing to the System check below (`isPairSilent` in `src/lib/pair-health.ts`).
+The timer restarts whenever the feed reconnects, so network problems never
+trigger it; they show as **cached** badges instead. 10 minutes is generous on
+purpose: the thinnest supported pairs trade about every 40 s on average.
 
 The **System** view has a **Binance pairs** check (`src/lib/symbol-check.ts`).
 It opens one combined miniTicker stream for every supported coin and waits up

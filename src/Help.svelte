@@ -41,6 +41,10 @@
       <p>Below the chart is an <strong>Analysis</strong> panel with three on-demand tools. <em>Candle Patterns</em> scans for classic formations such as Hammer, Engulfing, Morning Star, and Three White Soldiers, marking each match with a small triangle above or below the relevant candle. <em>Support &amp; Resistance</em> identifies price levels where the chart reversed or stalled at least twice and draws dashed lines across the chart. <em>Indicator Signals</em> highlights candles where two or more indicators fired at the same point — for example, RSI oversold plus a MACD bullish cross. Each result shows a confidence rating. Adjust the indicator periods in the ⚙ panel before running an analysis to use your preferred settings. Results are cleared automatically when you change asset or time range.</p>
     </details>
     <details>
+      <summary>Adding coins</summary>
+      <p>Type in the <em>Add coin…</em> box to find a coin by name or by ticker symbol, for example <em>BNB</em>, <em>DOT</em> or <em>avalanche</em>. Each suggestion shows the coin's ticker. Press Enter to add the top match, or click any suggestion. You can follow up to 4 coins at a time, and Bitcoin is always included.</p>
+    </details>
+    <details>
       <summary>Notifications</summary>
       <p>When one of your alerts fires, the app can show a system notification. Allow notifications when asked to turn this on. Each alert gets its own notification, so several alerts firing at once are all shown. If the same alert fires again, its new notification replaces the old one. Clicking a notification brings the app to the front, or opens it.</p>
     </details>
@@ -50,7 +54,7 @@
     </details>
     <details>
       <summary>Coin stuck on "waiting for data"</summary>
-      <p>Exchanges sometimes delist or rename a coin's trading pair. When that happens the coin's card keeps showing "waiting for data" instead of a price. To check, open <strong>System</strong> from the menu and run the <em>Binance pairs</em> test. It takes about 15 seconds and lists any coin whose pair is no longer listed or no longer trading. A coin marked <em>quiet</em> is fine: it is still trading, just not very often, so no price change happened during the test. Its price card works normally and simply updates less frequently.</p>
+      <p>Exchanges sometimes delist or rename a coin's trading pair. When that happens the coin's card stops getting prices: it shows "waiting for data", or an old cached price. If the app has been connected for 10 minutes and a coin still has no new price, its card shows a yellow note saying the pair may have been delisted. If your connection drops, that note never appears; you see the <em>cached</em> label instead. To check, open <strong>System</strong> from the menu and run the <em>Binance pairs</em> test. It takes about 15 seconds and lists any coin whose pair is no longer listed or no longer trading. A coin marked <em>quiet</em> is fine: it is still trading, just not very often, so no price change happened during the test. Its price card works normally and simply updates less frequently.</p>
       <p>When a coin can no longer be tracked, it is removed from the app. It disappears from your coin list, and any alerts you set for it are deleted. Coins that were renamed on the exchange (for example Polygon, Fantom and EOS) keep working under the same name in the app.</p>
     </details>
   </dl>

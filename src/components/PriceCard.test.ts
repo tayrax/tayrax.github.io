@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
 import PriceCard from './PriceCard.svelte';
 import type { PriceState } from '../lib/prices';
+import { PAIR_SILENT_AFTER_MS } from '../lib/config';
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -109,3 +110,47 @@ describe('PriceCard — stale badge', () => {
     expect(queryByText(/cached/)).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// dead pair hint
+// ---------------------------------------------------------------------------
+describe('PriceCard — dead pair hint', () => {
+  const HINT = /trading pair may have been\s+delisted or renamed/;
+  const longAgo = (): number => Date.now() - PAIR_SILENT_AFTER_MS - 1_000;
+
+  it('shows the hint when the feed has been open past the threshold and no price ever arrived', () => {
+    const { getByText } = render(PriceCard, { props: { asset: 'polygon', state: undefined, feedOpenSince: longAgo() } });
+    expect(getByText(HINT)).toBeInTheDocument();
+    expect(getByText(/System → Binance pairs/)).toBeInTheDocument();
+  });
+
+  it('shows the hint when the last price is older than the threshold', () => {
+    const state = makeState({ updatedAt: longAgo() });
+    const { getByText } = render(PriceCard, { props: { asset: 'polygon', state, feedOpenSince: longAgo() } });
+    expect(getByText(HINT)).toBeInTheDocument();
+  });
+
+  it('does not show the hint while the feed is disconnected', () => {
+    const { queryByText } = render(PriceCard, { props: { asset: 'polygon', state: undefined, feedOpenSince: null } });
+    expect(queryByText(HINT)).toBeNull();
+  });
+
+  it('does not show the hint before the feed has been open for the threshold', () => {
+    const { queryByText } = render(PriceCard, {
+      props: { asset: 'polygon', state: undefined, feedOpenSince: Date.now() - 60_000 },
+    });
+    expect(queryByText(HINT)).toBeNull();
+  });
+
+  it('does not show the hint when prices are arriving', () => {
+    const state = makeState({ updatedAt: Date.now() - 5_000 });
+    const { queryByText } = render(PriceCard, { props: { asset: 'bitcoin', state, feedOpenSince: longAgo() } });
+    expect(queryByText(HINT)).toBeNull();
+  });
+
+  it('does not show the hint by default (no feedOpenSince prop)', () => {
+    const { queryByText } = render(PriceCard, { props: { asset: 'polygon', state: undefined } });
+    expect(queryByText(HINT)).toBeNull();
+  });
+});
+

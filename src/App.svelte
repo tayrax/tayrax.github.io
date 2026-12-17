@@ -40,6 +40,8 @@
   const appStartTime: number = Date.now();
 
   let status: PriceFeedStatus = 'idle';
+  // When the price feed last became 'open'; reset on every disconnect/reconnect.
+  let feedOpenSince: number | null = null;
   let permission: NotificationPermissionState = currentPermission();
   let showCoinSelector = false;
   type AppView = 'dashboard' | 'logs' | 'system' | 'history';
@@ -79,7 +81,11 @@
     feed = createPriceFeed(assets);
     klineFeed = new BinanceKlineFeed(assets);
 
-    unsubFeedStatus = feed.onStatus((s) => (status = s));
+    unsubFeedStatus = feed.onStatus((s) => {
+      status = s;
+      if (s === 'open') feedOpenSince ??= Date.now();
+      else feedOpenSince = null;
+    });
     unsubFeedTick = feed.onTick(({ asset, price, receivedAt }) => {
       applyTick(asset, price, receivedAt);
     });
@@ -279,7 +285,7 @@
 
   <section class="grid">
     {#each $enabledAssets as asset}
-      <PriceCard {asset} state={$prices[asset]} selected={selectedAsset === asset} on:click={() => (selectedAsset = asset)} />
+      <PriceCard {asset} state={$prices[asset]} {feedOpenSince} selected={selectedAsset === asset} on:click={() => (selectedAsset = asset)} />
     {/each}
   </section>
 

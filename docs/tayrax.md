@@ -233,7 +233,9 @@ The `BINANCE_SYMBOL` map in `src/lib/symbols.ts` is a static snapshot. Exchange 
 
 The app handles stale/missing symbols gracefully: `toBinanceSymbol` returns `null`, the stream filter drops it silently, and the price card shows "waiting for data" indefinitely. No crash, but also no alert that something is wrong.
 
-✅ **Diagnostic added:** the System view's **Binance pairs** check (`src/lib/symbol-check.ts`) streams every `SUPPORTED_ASSETS` pair for up to 15 s, then asks REST `exchangeInfo` about each silent one and reports it as not listed, not trading, or quiet. It is on-demand only. Still open: noticing a dead pair automatically during normal use (e.g. a hint on a price card that never receives data).
+✅ **Diagnostic added:** the System view's **Binance pairs** check (`src/lib/symbol-check.ts`) streams every `SUPPORTED_ASSETS` pair for up to 15 s, then asks REST `exchangeInfo` about each silent one and reports it as not listed, not trading, or quiet. It is on-demand only.
+
+✅ **Automatic hint added:** a price card that gets no price for 10 minutes while the feed stays connected shows a hint pointing to that check (`src/lib/pair-health.ts`).
 
 ### CoinCap ID verification
 
@@ -241,4 +243,4 @@ The CoinCap IDs used as internal asset identifiers (e.g. `toncoin`, `sei-network
 
 ### CoinSelector UX at scale
 
-Partly addressed: the `CoinSelector` is no longer a flat checkbox list. It shows enabled coins as chips and adds new ones through a type-ahead search over `SUPPORTED_ASSETS`, so list length no longer matters for layout. Still open: search only matches the internal id (e.g. `binance-coin`, not `BNB`), and there is no browsing by category (L1, L2, DeFi, etc.) for users who don't know what to search for.
+Partly addressed: the `CoinSelector` is no longer a flat checkbox list. It shows enabled coins as chips and adds new ones through a type-ahead search over `SUPPORTED_ASSETS`, so list length no longer matters for layout. ✅ Search also matches tickers (`BNB`, `DOT`, `AVAX`) and shows them next to each suggestion (`src/lib/coin-search.ts`). Still open: no browsing by category (L1, L2, DeFi, etc.) for users who don't know what to search for.

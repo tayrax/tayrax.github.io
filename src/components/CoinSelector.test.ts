@@ -58,6 +58,12 @@ describe('CoinSelector — chips', () => {
   });
 });
 
+// Coin ids of the current suggestions (each button shows "<id> <TICKER>").
+const suggestionIds = (container: HTMLElement): string[] =>
+  Array.from(container.querySelectorAll('.suggestions li button')).map(
+    (b) => (b.firstChild?.textContent ?? '').trim(),
+  );
+
 // ---------------------------------------------------------------------------
 // search — suggestions
 // ---------------------------------------------------------------------------
@@ -71,9 +77,8 @@ describe('CoinSelector — search', () => {
     const { container } = render(CoinSelector);
     const input = container.querySelector('input') as HTMLInputElement;
     await fireEvent.input(input, { target: { value: 'sol' } });
-    const items = container.querySelectorAll('.suggestions li button');
-    expect(items.length).toBeGreaterThan(0);
-    const labels = Array.from(items).map((b) => b.textContent ?? '');
+    const labels = suggestionIds(container);
+    expect(labels.length).toBeGreaterThan(0);
     expect(labels).toContain('solana');
   });
 
@@ -81,8 +86,7 @@ describe('CoinSelector — search', () => {
     const { container } = render(CoinSelector);
     const input = container.querySelector('input') as HTMLInputElement;
     await fireEvent.input(input, { target: { value: 'bit' } });
-    const items = container.querySelectorAll('.suggestions li button');
-    const labels = Array.from(items).map((b) => b.textContent ?? '');
+    const labels = suggestionIds(container);
     expect(labels).not.toContain(MANDATORY_ASSET);
   });
 
@@ -91,8 +95,7 @@ describe('CoinSelector — search', () => {
     const { container } = render(CoinSelector);
     const input = container.querySelector('input') as HTMLInputElement;
     await fireEvent.input(input, { target: { value: 'eth' } });
-    const items = container.querySelectorAll('.suggestions li button');
-    const labels = Array.from(items).map((b) => b.textContent ?? '');
+    const labels = suggestionIds(container);
     expect(labels).not.toContain('ethereum');
   });
 
@@ -121,5 +124,29 @@ describe('CoinSelector — search', () => {
     const input = container.querySelector('input') as HTMLInputElement;
     await fireEvent.keyDown(input, { key: 'Enter' });
     expect(get(enabledAssets).length).toBe(before);
+  });
+
+  it('finds a coin by its ticker', async () => {
+    const { container } = render(CoinSelector);
+    const input = container.querySelector('input') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'BNB' } });
+    expect(suggestionIds(container)[0]).toBe('binance-coin');
+  });
+
+  it('shows the ticker next to each suggestion', async () => {
+    const { container } = render(CoinSelector);
+    const input = container.querySelector('input') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'dot' } });
+    const first = container.querySelector('.suggestions li button') as HTMLButtonElement;
+    expect(first).toHaveTextContent('polkadot DOT');
+    expect(first.querySelector('.ticker')).toHaveTextContent('DOT');
+  });
+
+  it('pressing Enter after typing a ticker enables that coin', async () => {
+    const { container } = render(CoinSelector);
+    const input = container.querySelector('input') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'avax' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(get(enabledAssets)).toContain('avalanche');
   });
 });
