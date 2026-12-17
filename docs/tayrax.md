@@ -192,8 +192,8 @@ Also covered: `notifications.ts` (permission states, prompt only when undecided,
 ### Component tests (current)
 `@testing-library/svelte` tests for `PriceCard`, `AlertForm`, `AlertList` and `CoinSelector`, plus app-level smoke tests (`App.test.ts`, `App.update-badge.test.ts`) and `Logs.test.ts`. Tests rendering, user interactions, and store-driven updates.
 
-### E2E tests (not started — due now that Phase 2 is complete)
-Full browser automation with [Playwright](https://playwright.dev). The original trigger (Phase 2 stable) has been met. Target scenarios: WebSocket feed connects and prices update, alert fires and notification is shown, PWA installs and works offline.
+### E2E tests (deferred — decided 2026-12-17)
+Full browser automation with [Playwright](https://playwright.dev) was considered and deferred. It would cover what unit tests can't: `static/sw.js` (offline shell, update badge, `notificationclick`), the `App.svelte` wiring from price feed to alert to notification and log, the production build, and narrow-viewport layout. Costs that tipped the decision: a new dev dependency plus a browser download, roughly 1–2 minutes more per CI run, and Chromium being unreliable on the 2 GB dev machine. If revisited, the plan is about 5 Chromium-only tests against `vite preview` with Binance faked via `page.route` / `page.routeWebSocket`, run as a separate CI job. E2E can't verify Android notifications; that still needs a real device.
 
 ---
 
