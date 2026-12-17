@@ -185,7 +185,9 @@ Pure functions and Svelte store integration tests live alongside source files as
 
 Covered: alerts, backfill, candles, candle patterns, enabled assets (load/fallbacks, toggle, cap, grace-period expiry, unsupported-coin detection), indicators, indicator signals, logs, prices, proposals, support/resistance, SW update, symbol check, symbols, volumes, and the three WebSocket feeds (`websocket.ts`, `binance-price.ts`, `binance.ts`): URL building, message parsing, status transitions, stop/restart, and the reconnect backoff (500 ms doubling, 30 s cap, reset only after 10 s of stable connection).
 
-Not yet covered: `history-cache.ts`, `history-fetch.ts`, `notifications.ts`.
+Also covered: the History data layer. `history-cache.ts` is tested against an in-memory IndexedDB fake defined in its test file (no extra dependency): TTL expiry, keying, schema upgrade, connection reuse, and never throwing. `history-fetch.ts` is tested with the cache mocked: cache-first flow, request URL per preset, row parsing, errors, and `PRESET_CONFIG` invariants (≤ 1000 candles per request, ≥ 34 warm-up candles for MACD).
+
+Not yet covered: `notifications.ts`.
 
 ### Component tests (current)
 `@testing-library/svelte` tests for `PriceCard`, `AlertForm`, `AlertList` and `CoinSelector`, plus app-level smoke tests (`App.test.ts`, `App.update-badge.test.ts`) and `Logs.test.ts`. Tests rendering, user interactions, and store-driven updates.
