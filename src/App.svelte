@@ -13,11 +13,10 @@
   import System from './System.svelte';
   import History from './History.svelte';
   import Help from './Help.svelte';
-  import { MANDATORY_ASSET, PRICE_PROVIDER, CANDLE_INTERVALS, DEFAULT_CHART_INTERVAL, SESSION_KEYS, type CandleInterval } from './lib/config';
+  import { MANDATORY_ASSET, CANDLE_INTERVALS, DEFAULT_CHART_INTERVAL, SESSION_KEYS, type CandleInterval } from './lib/config';
   import type { AssetId } from './lib/config';
   import { enabledAssets, getExpiredDisabledAssets, clearExpiredDisabledAt, findUnsupportedAssets } from './lib/enabled-assets';
   import type { PriceFeedStatus, PriceProvider } from './lib/provider';
-  import { PriceFeed } from './lib/websocket';
   import { BinancePriceFeed } from './lib/binance-price';
   import { BinanceKlineFeed } from './lib/binance';
   import { applyTick, prices, pruneAssets } from './lib/prices';
@@ -65,11 +64,6 @@
   let unsubFeedTick: (() => void) | null = null;
   let unsubFeedCandle: (() => void) | null = null;
 
-  function createPriceFeed(assets: readonly AssetId[]): PriceProvider {
-    if (PRICE_PROVIDER === 'binance') return new BinancePriceFeed(assets);
-    return new PriceFeed({ assets });
-  }
-
   function startFeeds(assets: readonly AssetId[]): void {
     // Tear down existing feeds
     unsubFeedStatus?.();
@@ -78,7 +72,7 @@
     feed?.stop();
     klineFeed?.stop();
 
-    feed = createPriceFeed(assets);
+    feed = new BinancePriceFeed(assets);
     klineFeed = new BinanceKlineFeed(assets);
 
     unsubFeedStatus = feed.onStatus((s) => {

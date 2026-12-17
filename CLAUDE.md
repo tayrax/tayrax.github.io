@@ -7,7 +7,7 @@ Guidelines for working on this project. Read `docs/tayrax.md` for the full produ
 ## Project Overview
 
 **tayrax** is a crypto monitoring and trading assistant PWA.
-- Real-time price data via WebSocket (CoinCap, Binance)
+- Real-time price data via WebSocket (Binance)
 - Historical and backfill market data via REST (Binance)
 - No backend — runs entirely in the browser
 - Hosted at `tayrax.github.io`
@@ -29,12 +29,11 @@ Guidelines for working on this project. Read `docs/tayrax.md` for the full produ
 tayrax/
 ├── src/
 │   ├── lib/
-│   │   ├── config.ts         # SUPPORTED_ASSETS, MANDATORY_ASSET, PRICE_PROVIDER, windows, storage keys
+│   │   ├── config.ts         # SUPPORTED_ASSETS, MANDATORY_ASSET, windows, storage keys
 │   │   ├── provider.ts       # PriceProvider interface + shared types (PriceTick, etc.)
-│   │   ├── websocket.ts      # CoinCap price WebSocket (PriceFeed implements PriceProvider)
-│   │   ├── binance-price.ts  # Binance miniTicker price WebSocket (BinancePriceFeed)
+│   │   ├── binance-price.ts  # Binance miniTicker price WebSocket (BinancePriceFeed implements PriceProvider)
 │   │   ├── binance.ts        # Binance multi-interval kline WebSocket (BinanceKlineFeed — all CandleIntervals on one combined stream)
-│   │   ├── symbols.ts        # CoinCap id ↔ Binance symbol mapping
+│   │   ├── symbols.ts        # Asset id ↔ Binance symbol mapping
 │   │   ├── coin-search.ts    # toTicker() + searchAssets(): ranked coin search by id or ticker (used by CoinSelector)
 │   │   ├── coin-categories.ts # CATEGORIES, ASSET_CATEGORY (one per coin, hand-maintained), assetsInCategory() for CoinSelector browsing
 │   │   ├── pair-health.ts    # isPairSilent(): dead-pair heuristic for the PriceCard hint
@@ -110,11 +109,10 @@ The project is built incrementally. Do not implement features from a later phase
 
 | API | Usage | Notes |
 |---|---|---|
-| CoinCap WebSocket | Real-time prices | `wss://ws.coincap.io/prices?assets=...` |
 | Binance WebSocket | Real-time prices, candlesticks | `wss://stream.binance.com:9443/ws/...` |
 | Binance REST | Candle backfill, History view, pair checks | `https://api.binance.com/api/v3/...` |
 
-- Both CoinCap and Binance allow direct browser requests (CORS is open for public endpoints)
+- Binance allows direct browser requests for public endpoints (CORS is open)
 - No proxy or backend needed for public market data
 - For Phase 3+, exchange API keys must **never** be hardcoded or committed to git
 - CoinGecko is **not used** (dropped 2026-12-17): Binance covers prices, candles and history. Don't add it back without a concrete feature that needs it (e.g. market cap, coin categories); see `docs/tayrax.md` → Data Sources.
@@ -140,20 +138,9 @@ export const DEFAULT_ENABLED_ASSETS: AssetId[] = ['bitcoin']; // default on firs
 
 ## Price Provider
 
-The live price WebSocket source is selected by `PRICE_PROVIDER` in `config.ts`:
+Live prices come from `BinancePriceFeed` (`binance-price.ts`, `wss://stream.binance.com:9443/stream?streams=...@miniTicker`). `App.svelte` creates it directly in `startFeeds`, typed as the `PriceProvider` interface (`provider.ts`). To add another provider, implement `PriceProvider` and add a selection point in `startFeeds`.
 
-```typescript
-export const PRICE_PROVIDER: 'coincap' | 'binance' = 'binance';
-```
-
-| Value | Class | Stream |
-|---|---|---|
-| `'binance'` | `BinancePriceFeed` (`binance-price.ts`) | `wss://stream.binance.com:9443/stream?streams=...@miniTicker` |
-| `'coincap'` | `PriceFeed` (`websocket.ts`) | `wss://ws.coincap.io/prices?assets=...` |
-
-`App.svelte` calls `createPriceFeed()` at startup, which reads `PRICE_PROVIDER` and instantiates the right class. Both implement the `PriceProvider` interface (`provider.ts`). To add a new provider, implement `PriceProvider`, add it to the union type in `config.ts`, and add a branch in `createPriceFeed()`.
-
-CoinCap API key support is planned for a future version — do not implement it yet.
+**CoinCap was removed (2026-12-17).** Its WebSocket now rejects every connection without an API key (`Unauthorized: API key is required`), and its keyless v2 REST API is gone, so the provider could not work. It was deleted rather than kept behind a switch. Bringing it back means writing a new provider with API-key handling, which counts as storing sensitive data in the browser (see What to Avoid), so ask first.
 
 ---
 
@@ -269,8 +256,8 @@ Rules:
 ## Known Behaviors
 
 - **Volume-spike alerts** require ≥10 closed 1m candles (~10 minutes of uptime) before they can fire. Only 1m candles are routed to the volume store — `applyCandle` in `App.svelte` is guarded by `candle.interval === '1m'`. Baseline is the median of prior closed-candle base volumes from the Binance kline stream. Don't "fix" the warm-up by lowering the sample threshold — it exists to avoid false positives from a cold history.
-- **CoinCap tick throttle** — `applyTick` in `prices.ts` silently drops ticks that arrive within `PRICE_TICK_MIN_INTERVAL_MS` (default 5s) of the last accepted tick for the same asset. The first tick for a new asset always passes. Tune the constant in `config.ts`; don't lower it below 1s without a clear reason.
-- **WebSocket reconnect backoff** — `reconnectAttempts` is only reset when a connection has been open for ≥10 s (`STABLE_CONNECTION_MS` in `websocket.ts`, `binance-price.ts`, and `binance.ts`). This prevents the backoff from being nullified when a server accepts the handshake but then immediately closes the connection (e.g. Origin rejection from a new deploy domain).
+- **Price tick throttle** — `applyTick` in `prices.ts` silently drops ticks that arrive within `PRICE_TICK_MIN_INTERVAL_MS` (default 5s) of the last accepted tick for the same asset. The first tick for a new asset always passes. Tune the constant in `config.ts`; don't lower it below 1s without a clear reason.
+- **WebSocket reconnect backoff** — `reconnectAttempts` is only reset when a connection has been open for ≥10 s (`STABLE_CONNECTION_MS` in `binance-price.ts` and `binance.ts`). This prevents the backoff from being nullified when a server accepts the handshake but then immediately closes the connection (e.g. Origin rejection from a new deploy domain).
 - **Action log ring buffer** — `logAction` in `src/lib/logs.ts` caps the stored entry list at `LOG_MAX_ENTRIES` (500, in `config.ts`). New entries are prepended so the store is always reverse-chronological. Persisted under `STORAGE_KEYS.logs` (`tayrax.logs.v1`); open tabs stay in sync via a module-level `storage` event listener. When adding a new action type, extend the `LogKind` union in `logs.ts` — the compiler will then flag every render site that hasn't been updated (e.g. `KIND_LABEL` in `Logs.svelte`).
 - **Multi-interval candle stores** — `candleStores` in `src/lib/candles.ts` is a `Record<CandleInterval, Readable<CandleMap>>` with one independent Svelte store per interval (`1m`, `15m`, `1h`, `4h`, `1d`). Each store has its own `localStorage` key (see `CANDLE_STORAGE_KEYS` in `config.ts`). `applyClosedCandle(interval, candle)`, `prependCandles(interval, asset, historical)`, and `pruneCandles(toRemove)` (which prunes all intervals) are the public API. Alerts use the candle store for their own `interval` field. Proposals are evaluated across all intervals (`CANDLE_INTERVALS` loop in `App.svelte`). The chart has a per-component interval selector.
 - **Candle history backfill** — On startup `backfillAll` in `src/lib/backfill.ts` fetches up to `CANDLE_HISTORY_MAX` (200) candles per asset per interval from the Binance REST API, iterating intervals sequentially with a 300 ms gap between each to avoid rate-limit issues. Failures are swallowed. Live candles (from `BinanceKlineFeed`) always win over historical candles when the same `openTime` exists.

@@ -61,7 +61,6 @@
   const TEST_TIMEOUT_MS = 10_000;
   const SETTLE_AFTER_MSG_MS = 3_000;
 
-  const COINCAP_URL = 'wss://ws.coincap.io/prices?assets=bitcoin';
   const BINANCE_TICKER_URL = 'wss://stream.binance.com:9443/stream?streams=btcusdt@miniTicker';
   const BINANCE_KLINE_URL = 'wss://stream.binance.com:9443/stream?streams=btcusdt@kline_1m';
 
@@ -76,7 +75,6 @@
     wasOurClose: false,
   });
 
-  let coincap: WsTestState = makeIdle();
   let binanceTicker: WsTestState = makeIdle();
   let binanceKline: WsTestState = makeIdle();
 
@@ -148,11 +146,6 @@
     };
   }
 
-  function testCoincap(): void {
-    if (coincap.status === 'running') return;
-    runWsTest(COINCAP_URL, (s) => (coincap = s));
-  }
-
   function testBinanceTicker(): void {
     if (binanceTicker.status === 'running') return;
     runWsTest(BINANCE_TICKER_URL, (s) => (binanceTicker = s));
@@ -164,7 +157,6 @@
   }
 
   function runAll(): void {
-    testCoincap();
     testBinanceTicker();
     testBinanceKline();
     testBinanceRest();
@@ -452,7 +444,7 @@
   <section>
     <div class="section-header">
       <button type="button" class="btn-run-all" on:click={runAll}
-        disabled={coincap.status === 'running' || binanceTicker.status === 'running' || binanceKline.status === 'running' || binanceRest.status === 'running' || pairCheck.status === 'running'}>
+        disabled={binanceTicker.status === 'running' || binanceKline.status === 'running' || binanceRest.status === 'running' || pairCheck.status === 'running'}>
         Run all tests
       </button>
     </div>
@@ -522,64 +514,6 @@
       Each test opens a live connection, waits up to 10 s for data, then closes and reports results.
     </p>
 
-    <!-- CoinCap -->
-    <div class="ws-card">
-      <div class="ws-card-header">
-        <div>
-          <div class="ws-name">CoinCap prices</div>
-          <code class="ws-url">{COINCAP_URL}</code>
-        </div>
-        <button
-          type="button"
-          class="btn-test"
-          on:click={testCoincap}
-          disabled={coincap.status === 'running'}
-        >
-          {coincap.status === 'running' ? 'testing…' : 'Test'}
-        </button>
-      </div>
-
-      {#if coincap.status !== 'idle'}
-        <div class="ws-results">
-          <div class="result-row">
-            <span class="rl">Handshake (101)</span>
-            <span class="badge" class:ok={coincap.opened} class:fail={!coincap.opened && coincap.status === 'done'} class:neutral={!coincap.opened && coincap.status === 'running'}>
-              {coincap.opened ? 'opened' : coincap.status === 'running' ? '…' : 'never opened'}
-            </span>
-          </div>
-          <div class="result-row">
-            <span class="rl">Messages received</span>
-            <span class="val">{coincap.messagesReceived}</span>
-          </div>
-          {#if coincap.status === 'done' && coincap.closeCode !== null}
-            {@const info = interpretClose(coincap.closeCode, coincap.wasOurClose)}
-            {@const oc = testOutcome(coincap)}
-            <div class="result-row">
-              <span class="rl">Close code</span>
-              <span class="val">{coincap.closeCode}{coincap.closeReason ? ` "${coincap.closeReason}"` : ''}</span>
-            </div>
-            <div class="result-row">
-              <span class="rl">Interpretation</span>
-              <span class="badge" class:ok={info.severity === 'pass'} class:warn={info.severity === 'warn'} class:fail={info.severity === 'fail'}>
-                {info.label}
-              </span>
-            </div>
-            <div class="result-row">
-              <span class="rl">Duration</span>
-              <span class="val">{coincap.durationMs} ms</span>
-            </div>
-            <div class="result-row">
-              <span class="rl">Outcome</span>
-              <span class="badge outcome" class:ok={oc === 'pass'} class:warn={oc === 'warn'} class:fail={oc === 'fail'}>
-                {oc === 'pass' ? 'pass — connection works' : oc === 'warn' ? 'warn — connected but no data received in time' : 'fail — connection rejected or dropped'}
-              </span>
-            </div>
-          {/if}
-        </div>
-      {/if}
-    </div>
-
-    <!-- Binance miniTicker (live prices) -->
     <div class="ws-card">
       <div class="ws-card-header">
         <div>

@@ -1,7 +1,6 @@
 <!-- Copyright (c) Jeremías Casteglione <jrmsdev@gmail.com> -->
 <!-- See LICENSE file. -->
 <script lang="ts">
-  import { PRICE_PROVIDER } from './lib/config';
 </script>
 
 <section>
@@ -9,7 +8,7 @@
   <dl>
     <details>
       <summary>Prices</summary>
-      <p>Prices update every few seconds from a live {PRICE_PROVIDER === 'binance' ? 'Binance' : 'CoinCap'} feed. What you see is never more than 5 seconds old.</p>
+      <p>Prices update every few seconds from a live Binance feed. What you see is never more than 5 seconds old.</p>
     </details>
     <details>
       <summary>Volume</summary>

@@ -67,15 +67,15 @@ tayrax/
 
 | API | Use case | Protocol |
 |---|---|---|
-| [CoinCap](https://docs.coincap.io/) | Real-time prices for most assets | WebSocket + REST |
+| [CoinCap](https://docs.coincap.io/) | Real-time prices for most assets (removed: API key now required) | WebSocket + REST |
 | [Binance](https://binance-docs.github.io/apidocs/spot/en/) | Real-time tickers, order book, candlesticks | WebSocket + REST |
 | [CoinGecko](https://www.coingecko.com/api/documentation) | Market data, rankings, asset list (not used) | REST only |
 | [Kraken](https://docs.kraken.com/api/) | Alternative exchange data | WebSocket + REST |
 
 ### Current usage
-- **Binance WebSocket** → real-time prices (`@miniTicker`, default `PRICE_PROVIDER`) and live candles for all chart intervals (combined kline stream)
+- **Binance WebSocket** → real-time prices (`@miniTicker`, the only price provider) and live candles for all chart intervals (combined kline stream)
 - **Binance REST** → candle backfill on startup and History view data (`/api/v3/klines`)
-- **CoinCap WebSocket** → alternative real-time price provider (`PRICE_PROVIDER = 'coincap'`)
+- **CoinCap WebSocket** → removed (2026-12-17). It now rejects every connection without an API key, and the keyless v2 REST API is gone. The provider (`websocket.ts`), the `PRICE_PROVIDER` switch and the System view's CoinCap test were deleted.
 - **CoinGecko REST** → dropped (decided 2026-12-17). Binance covers everything the app needs today. Revisit only if a feature needs data Binance lacks, such as market cap/rank on price cards or coin categories for the CoinSelector; that would also mean planning around the free-tier rate limit and, if a key is used, how to store it.
 - **Kraken** → not used; listed as an alternative exchange
 
@@ -103,7 +103,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 > The bot monitors prices and notifies the user. No trades are executed.
 
 **Features (all implemented):**
-- ✅ Connect to real-time WebSocket feeds with exponential-backoff reconnection (capped at 30s). Originally CoinCap for prices; the default price provider is now Binance (`src/lib/binance-price.ts`), with CoinCap (`src/lib/websocket.ts`) kept as a switchable alternative behind the `PriceProvider` interface. Candles come from Binance (`src/lib/binance.ts`)
+- ✅ Connect to real-time WebSocket feeds with exponential-backoff reconnection (capped at 30s). Originally CoinCap for prices; prices now come from Binance (`src/lib/binance-price.ts`) behind the `PriceProvider` interface. CoinCap was removed on 2026-12-17 once it started requiring an API key. Candles come from Binance (`src/lib/binance.ts`)
 - ✅ Display live prices for the user's enabled assets (see Asset Configuration)
 - ✅ Alert rules (`src/lib/alerts.ts`, `evaluate()` + `EvalContext`):
   - ✅ Price threshold (`above`)
@@ -189,7 +189,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 ### Unit tests (current)
 Pure functions and Svelte store integration tests live alongside source files as `*.test.ts`. Framework: Vitest + jsdom. Run with `npm test`.
 
-Covered: alerts, backfill, candles, candle patterns, enabled assets (load/fallbacks, toggle, cap, grace-period expiry, unsupported-coin detection), indicators, indicator signals, logs, prices, proposals, support/resistance, SW update, symbol check, symbols, volumes, and the three WebSocket feeds (`websocket.ts`, `binance-price.ts`, `binance.ts`): URL building, message parsing, status transitions, stop/restart, and the reconnect backoff (500 ms doubling, 30 s cap, reset only after 10 s of stable connection).
+Covered: alerts, backfill, candles, candle patterns, enabled assets (load/fallbacks, toggle, cap, grace-period expiry, unsupported-coin detection), indicators, indicator signals, logs, prices, proposals, support/resistance, SW update, symbol check, symbols, volumes, and the two WebSocket feeds (`binance-price.ts`, `binance.ts`): URL building, message parsing, status transitions, stop/restart, and the reconnect backoff (500 ms doubling, 30 s cap, reset only after 10 s of stable connection).
 
 Also covered: the History data layer. `history-cache.ts` is tested against an in-memory IndexedDB fake defined in its test file (no extra dependency): TTL expiry, keying, schema upgrade, connection reuse, and never throwing. `history-fetch.ts` is tested with the cache mocked: cache-first flow, request URL per preset, row parsing, errors, and `PRESET_CONFIG` invariants (≤ 1000 candles per request, ≥ 34 warm-up candles for MACD).
 
@@ -205,7 +205,7 @@ Full browser automation with [Playwright](https://playwright.dev) was considered
 
 ## Notes
 
-- CORS: Binance and CoinCap allow direct browser requests — no proxy needed for public data
+- CORS: Binance allows direct browser requests — no proxy needed for public data
 - WebSocket reconnection logic is required (auto-reconnect on disconnect)
 - CoinGecko (not used): free tier is 30 req/min without key, 50 req/min with free API key
 - For Phase 3+: exchange API keys must be stored securely (never committed to git)
@@ -233,7 +233,7 @@ The `BINANCE_SYMBOL` map in `src/lib/symbols.ts` is a static snapshot. Exchange 
 - **XMR** — delisted from Binance in 2024; `XMRUSDT` no longer streams data.
 - **BSV** — delisted from Binance in 2019; would silently produce no data if added.
 - **Fixed 2026-12-17** (found by the System view's pair check; `MATICUSDT`, `FTMUSDT`, `EOSUSDT`, `TONUSDT`, `MKRUSDT` all in `BREAK`; `MNTUSDT` never listed):
-  - Remapped, keeping the asset id (1:1 token migrations, so saved history stays comparable): `polygon` → `POLUSDT` (MATIC → POL), `fantom` → `SUSDT` (Fantom → Sonic), `eos` → `AUSDT` (EOS → Vaulta). If CoinCap is re-enabled, these ids may need updating too (e.g. `pol-ecosystem`).
+  - Remapped, keeping the asset id (1:1 token migrations, so saved history stays comparable): `polygon` → `POLUSDT` (MATIC → POL), `fantom` → `SUSDT` (Fantom → Sonic), `eos` → `AUSDT` (EOS → Vaulta).
   - Removed from `SUPPORTED_ASSETS`: `toncoin` (halted, no successor pair), `maker` (MKR → SKY is 1:24,000, so remapping would mix price scales in saved history and alerts), `mantle` (no Binance spot pair).
   - On startup, the app prunes saved prices, candles, volumes and alert rules for any coin no longer in `SUPPORTED_ASSETS` (`findUnsupportedAssets` in `enabled-assets.ts`).
 
@@ -243,10 +243,10 @@ The app handles stale/missing symbols gracefully: `toBinanceSymbol` returns `nul
 
 ✅ **Automatic hint added:** a price card that gets no price for 10 minutes while the feed stays connected shows a hint pointing to that check (`src/lib/pair-health.ts`).
 
-### CoinCap ID verification
+### Asset ids
 
-The CoinCap IDs used as internal asset identifiers (e.g. `toncoin`, `sei-network`, `immutable-x`) were chosen to match CoinCap's slug convention. They are only relevant if `PRICE_PROVIDER` is switched back to `'coincap'` — with Binance the IDs are opaque internal keys and only the `BINANCE_SYMBOL` mapping matters. If CoinCap is re-enabled, each ID should be verified against `https://api.coincap.io/v2/assets/<id>` before use.
+The asset ids (e.g. `sei-network`, `immutable-x`) originally followed CoinCap's slug convention. Since CoinCap was removed they are opaque internal keys: only the `BINANCE_SYMBOL` mapping decides what is streamed. Don't rename an id to follow an exchange rebrand; saved prices, candles, alerts and enabled-coin settings are keyed by it. Remap its `BINANCE_SYMBOL` entry instead (as done for `polygon`, `fantom`, `eos`).
 
 ### CoinSelector UX at scale
 
-Partly addressed: the `CoinSelector` is no longer a flat checkbox list. It shows enabled coins as chips and adds new ones through a type-ahead search over `SUPPORTED_ASSETS`, so list length no longer matters for layout. ✅ Search also matches tickers (`BNB`, `DOT`, `AVAX`) and shows them next to each suggestion (`src/lib/coin-search.ts`). Still open: no browsing by category (L1, L2, DeFi, etc.) for users who don't know what to search for.
+Partly addressed: the `CoinSelector` is no longer a flat checkbox list. It shows enabled coins as chips and adds new ones through a type-ahead search over `SUPPORTED_ASSETS`, so list length no longer matters for layout. ✅ Search also matches tickers (`BNB`, `DOT`, `AVAX`) and shows them next to each suggestion (`src/lib/coin-search.ts`). ✅ Category chips (Layer 1, Layer 2, DeFi, Infra / AI, Gaming, Meme) let users browse without knowing what to type (`src/lib/coin-categories.ts`, one hand-maintained category per coin).
