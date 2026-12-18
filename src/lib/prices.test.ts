@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { get } from 'svelte/store';
-import { prices, applyTick, pctChangeOverWindow, type PriceState } from './prices';
+import { prices, applyTick, pctChangeOverWindow, pruneAssets, type PriceState } from './prices';
 import { PRICE_TICK_MIN_INTERVAL_MS } from './config';
 
 // ---------------------------------------------------------------------------
@@ -111,5 +111,15 @@ describe('applyTick', () => {
     // The old point should have been pruned; only the recent one remains
     expect(state.history.every((p) => p.at >= now - windowMs)).toBe(true);
     expect(state.history.some((p) => p.price === 2)).toBe(true);
+  });
+});
+
+describe('pruneAssets', () => {
+  it('forgets the throttle too, so the next tick is accepted right away', () => {
+    applyTick('pruned-asset', 100, 1_000_000);
+    pruneAssets(new Set(['pruned-asset']));
+    expect(get(prices)['pruned-asset']).toBeUndefined();
+    applyTick('pruned-asset', 101, 1_000_001);
+    expect(get(prices)['pruned-asset'].price).toBe(101);
   });
 });

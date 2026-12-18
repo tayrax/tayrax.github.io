@@ -2,7 +2,7 @@
 // See LICENSE file.
 
 import { writable, type Readable } from 'svelte/store';
-import { PRICE_HISTORY_WINDOW_MS, PRICE_TICK_MIN_INTERVAL_MS, STORAGE_KEYS } from './config';
+import { PRICE_HISTORY_WINDOW_MS, PRICE_MAX_AGE_MS, PRICE_TICK_MIN_INTERVAL_MS, STORAGE_KEYS } from './config';
 
 export type PricePoint = { price: number; at: number };
 
@@ -90,6 +90,7 @@ export const applyTick = (asset: string, price: number, at: number): void => {
 
 export const pruneAssets = (toRemove: Set<string>): void => {
   if (toRemove.size === 0) return;
+  for (const asset of toRemove) lastTickAt.delete(asset);
   store.update((map) => {
     const next = { ...map };
     for (const asset of toRemove) delete next[asset];
@@ -97,6 +98,9 @@ export const pruneAssets = (toRemove: Set<string>): void => {
     return next;
   });
 };
+
+export const isPriceFresh = (price: PriceState | undefined, now: number): price is PriceState =>
+  price !== undefined && price.price > 0 && now - price.updatedAt <= PRICE_MAX_AGE_MS;
 
 export const pctChangeOverWindow = (state: PriceState): number | null => {
   if (state.history.length < 2) return null;

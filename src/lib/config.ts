@@ -64,6 +64,10 @@ export const PRICE_HISTORY_WINDOW_MS = 60 * 60 * 1000;
 
 export const PRICE_TICK_MIN_INTERVAL_MS = 5_000;
 
+// Alerts, proposals and simulated trades ignore a price older than this, e.g. the
+// snapshot from the last session. The thinnest pairs trade every ~40 s on average.
+export const PRICE_MAX_AGE_MS = 60 * 1000;
+
 // A price card is flagged as a possible dead pair when the feed has been open
 // this long without a single price for that coin. Generous on purpose: the
 // thinnest supported pairs trade only every ~40 s on average.
@@ -78,8 +82,6 @@ export const PAPER_TRADE_SIZE = 100;
 export const PAPER_FEE_RATE = 0.001; // 0.1% per side
 export const PAPER_SLIPPAGE_RATE = 0.0005; // 0.05% per side
 export const PAPER_TRADES_MAX = 500;
-// Never trade on a price older than this (e.g. the snapshot from the last session)
-export const PAPER_PRICE_MAX_AGE_MS = 60 * 1000;
 // How often "still watching" is recorded, and the silence that counts as a gap
 export const PAPER_ACTIVITY_INTERVAL_MS = 60 * 1000;
 export const PAPER_GAP_MIN_MS = 5 * 60 * 1000;

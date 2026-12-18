@@ -4,16 +4,17 @@
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
 
   export let size: number = 28;
-  export let currentView: 'dashboard' | 'logs' | 'system' | 'history' = 'dashboard';
+  export let currentView: 'dashboard' | 'logs' | 'system' | 'history' | 'paper' = 'dashboard';
 
   let open = false;
   let wrapper: HTMLElement;
 
-  const dispatch = createEventDispatcher<{ navigate: 'dashboard' | 'logs' | 'system' | 'history' }>();
+  const dispatch = createEventDispatcher<{ navigate: 'dashboard' | 'logs' | 'system' | 'history' | 'paper' }>();
 
-  const items: { view: 'dashboard' | 'logs' | 'system' | 'history'; label: string }[] = [
+  const items: { view: 'dashboard' | 'logs' | 'system' | 'history' | 'paper'; label: string }[] = [
     { view: 'dashboard', label: 'Dashboard' },
     { view: 'history', label: 'History' },
+    { view: 'paper', label: 'Paper trading' },
     { view: 'system', label: 'System' },
     { view: 'logs', label: 'Logs' },
   ];
@@ -22,7 +23,7 @@
     open = !open;
   }
 
-  function navigate(view: 'dashboard' | 'logs' | 'system' | 'history'): void {
+  function navigate(view: 'dashboard' | 'logs' | 'system' | 'history' | 'paper'): void {
     dispatch('navigate', view);
     open = false;
   }

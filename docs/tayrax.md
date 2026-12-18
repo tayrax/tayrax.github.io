@@ -53,6 +53,7 @@ tayrax/
 │   ├── components/          # PriceCard, AlertForm, AlertList, Chart, CoinSelector, NavMenu
 │   ├── App.svelte           # Persistent shell: feeds, alerts, proposals, view switching
 │   ├── History.svelte       # Historical chart + analysis view
+│   ├── Paper.svelte         # Paper trading view
 │   ├── Logs.svelte          # Action log view
 │   ├── System.svelte        # Diagnostics view
 │   └── Help.svelte          # Help modal content
@@ -158,7 +159,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 - Per-asset+interval+signal cooldown (`PROPOSAL_COOLDOWN_MS`, 30 min) prevents flooding the log
 - No exchange account or API key needed
 
-**Paper Trading — in progress (no exchange account required):**
+**Paper Trading ✅ Built (2026-12-18), collecting results (no exchange account required):**
 - Simulate trades from the proposals in `proposals.ts`, using live prices and no real money
 - Track simulated positions, trade history and P&L
 - Record every simulated trade in the action log, clearly marked as simulated
@@ -171,12 +172,11 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 > - **Time away:** gaps are accepted and shown. The app records how long each coin went unwatched (app closed, offline, coin disabled) on its positions, trades and totals. Replaying missed candles may come later.
 > - **Measuring results:** per coin and interval, against buying the same amount at the first entry and holding it, with the same costs.
 
-Progress:
-- ✅ Step 1, simulation logic: rules in `src/lib/paper-trading.ts`, saved state in `src/lib/paper-store.ts`. **Not connected to the app yet**, so nothing is simulated.
-- Step 2, connect it and add the UI:
-  - Call `markPaperActivity` and `tradeProposals` from `runEvaluation` in `App.svelte`, log each returned event (new `LogKind` entries), and call `prunePaper` for unsupported coins only, not for disabled ones.
-  - Don't evaluate a coin until its price is fresh and its backfill has finished. Right after startup, proposals can come from the previous session's price and candles. `applyProposals` refuses an old price, but by then the proposal has used up its cooldown.
-  - A view with open positions (manual close), trade history, totals against holding, gap times and a reset, plus README and Help entries.
+Implemented (2026-12-18):
+- Rules in `src/lib/paper-trading.ts`, saved state in `src/lib/paper-store.ts`, log entries in `src/lib/paper-log.ts`, view in `src/Paper.svelte`. Connected in `runEvaluation` (`App.svelte`)
+- Signals wait for a live price and up-to-date candles (`src/lib/candle-freshness.ts`), and missing candles are downloaded again on reconnect. Before this, alerts and proposals could fire on the previous session's data right after startup
+
+Next: let it run for a few weeks and review the results against holding before deciding on Phase 3b.
 
 **Phase 3b — Order execution (on hold, requires exchange API key):**
 - Connect to exchange account via API key (Binance, Kraken, or Coinbase)
@@ -216,7 +216,7 @@ Also covered: the History data layer. `history-cache.ts` is tested against an in
 Also covered: `notifications.ts` (permission states, prompt only when undecided, notify only when granted, service-worker path with constructor fallback, per-alert tags, unsupported browsers). Not unit-tested: the `notificationclick` handler in `static/sw.js` (no SW test harness). Every `src/lib` module with logic now has unit tests; `chart-annotations.ts`, `config.ts` and `provider.ts` are types and constants only.
 
 ### Component tests (current)
-`@testing-library/svelte` tests for `PriceCard`, `AlertForm`, `AlertList` and `CoinSelector`, plus app-level smoke tests (`App.test.ts`, `App.update-badge.test.ts`) and `Logs.test.ts`. Tests rendering, user interactions, and store-driven updates.
+`@testing-library/svelte` tests for `PriceCard`, `AlertForm`, `AlertList` and `CoinSelector`, plus app-level smoke tests (`App.test.ts`, `App.update-badge.test.ts`) `Logs.test.ts`, `Paper.test.ts` and `App.paper.test.ts` (price feed → proposals → simulated trades, with fake sockets and REST). Tests rendering, user interactions, and store-driven updates.
 
 ### E2E tests (deferred — decided 2026-12-17)
 Full browser automation with [Playwright](https://playwright.dev) was considered and deferred. It would cover what unit tests can't: `static/sw.js` (offline shell, update badge, `notificationclick`), the `App.svelte` wiring from price feed to alert to notification and log, the production build, and narrow-viewport layout. Costs that tipped the decision: a new dev dependency plus a browser download, roughly 1–2 minutes more per CI run, and Chromium being unreliable on the 2 GB dev machine. If revisited, the plan is about 5 Chromium-only tests against `vite preview` with Binance faked via `page.route` / `page.routeWebSocket`, run as a separate CI job. E2E can't verify Android notifications; that still needs a real device.

@@ -42,7 +42,9 @@ tayrax/
 │   │   ├── volumes.ts        # Volume store + volumeSpikeRatio
 │   │   ├── alerts.ts         # Alert rule types, store, evaluate() — Phase 1 + indicator rules (Phase 2)
 │   │   ├── paper-trading.ts  # Paper trading rules: pure functions over PaperState (applyProposals, closeManually, recordActivity, summarize)
-│   │   ├── paper-store.ts    # Persisted, cross-tab synced store around paper-trading.ts (not wired into App.svelte yet)
+│   │   ├── paper-store.ts    # Persisted, cross-tab synced store around paper-trading.ts
+│   │   ├── paper-log.ts      # Action-log entries and formatting for simulated trades
+│   │   ├── candle-freshness.ts # candlesAreCurrent(): gate that keeps signals off old or incomplete candles
 │   │   ├── proposals.ts      # Trade proposal types, evaluateProposals(asset, interval, …), per-asset+interval+signal cooldown (Phase 3)
 │   │   ├── notifications.ts  # Notifications: permission helpers + notify(title, body, tag) via SW registration, falling back to `new Notification()`
 │   │   ├── logs.ts           # Action log store (ring buffer, cross-tab synced)
@@ -68,10 +70,11 @@ tayrax/
 │   ├── test-setup.ts         # Vitest global setup: jest-dom matchers + afterEach cleanup
 │   ├── test-websocket.ts     # Controllable MockWebSocket for feed unit tests (records instances, simulateOpen/Message/Error/ServerClose)
 │   ├── vitest-matchers.d.ts  # TypeScript augmentation for jest-dom matchers on Vitest's Assertion
-│   ├── App.svelte            # Persistent shell: core logic + view switching (dashboard / logs / system / history) + Help modal
+│   ├── App.svelte            # Persistent shell: core logic + view switching (dashboard / logs / system / history / paper) + Help modal
 │   ├── System.svelte         # System diagnostic view (browser caps + WS/REST tests + Binance pair check) — rendered by App
 │   ├── Logs.svelte           # Action-log view (reverse-chrono, filter, clear) — rendered by App
 │   ├── History.svelte        # Historical chart view (preset selector, asset dropdown, Chart with warm-up candles, Analysis panel) — rendered by App
+│   ├── Paper.svelte          # Paper trading view (open positions, results vs holding, closed trades, reset) — rendered by App
 │   ├── Help.svelte           # Help content — rendered inside App's modal overlay
 │   ├── app.css
 │   └── main.ts
@@ -102,7 +105,7 @@ The project is built incrementally. Do not implement features from a later phase
 
 1. **Phase 1 — Simple Alerts:** live prices + user-defined alert rules + browser notifications ✅ Complete
 2. **Phase 2 — Technical Indicators:** OHLCV charts, RSI/SMA/MACD/Bollinger Bands, signal alerts ✅ Complete
-3. **Phase 3 — Semi-Automatic Trading:** indicator-driven trade proposals logged to action log (Phase 3a ✅ Complete, no exchange required); then **paper trading** (in progress, simulated trades, no exchange required; decisions and remaining steps in `docs/tayrax.md` → Paper Trading); then exchange API integration + order execution (Phase 3b — ⏸ on hold, not planned for now; see `docs/tayrax.md` → Phase 3b before starting)
+3. **Phase 3 — Semi-Automatic Trading:** indicator-driven trade proposals logged to action log (Phase 3a ✅ Complete, no exchange required); then **paper trading** (✅ built, collecting results; simulated trades, no exchange required; decisions in `docs/tayrax.md` → Paper Trading); then exchange API integration + order execution (Phase 3b — ⏸ on hold, not planned for now; see `docs/tayrax.md` → Phase 3b before starting)
 4. **Phase 4 — Fully Automatic Trading:** autonomous execution of configured strategies (validated in paper trading first), risk management
 
 ---
@@ -234,6 +237,7 @@ The app is a single HTML entry point (`index.html`). `App.svelte` is the permane
 | `'logs'` | `src/Logs.svelte` | Action-log viewer: reverse-chrono list of bot actions |
 | `'system'` | `src/System.svelte` | Diagnostic page: browser capabilities + live WebSocket tests |
 | `'history'` | `src/History.svelte` | Historical chart view: preset selector, asset dropdown, full-resolution Chart |
+| `'paper'` | `src/Paper.svelte` | Paper trading: simulated positions, results against holding, closed trades |
 
 `NavMenu.svelte` dispatches a `navigate` event with the target view name; `App.svelte` handles it by setting `currentView`. The URL does not change on navigation — there is no router.
 
@@ -245,7 +249,7 @@ When adding a new view, create its component under `src/`, add it to the `curren
 
 ## Action Logging
 
-Any action the app or bot takes that is meaningful to the user must be recorded via `logAction` in `src/lib/logs.ts`. Current logged action: alert dispatched. Future actions to log as they are implemented include (but are not limited to): trade proposed, trade confirmed, trade executed, trade cancelled, order placed, order filled, signal triggered.
+Any action the app or bot takes that is meaningful to the user must be recorded via `logAction` in `src/lib/logs.ts`. Current logged actions: alert dispatched, trade proposed, simulated buy and sell (`paperOpened` / `paperClosed`, always via `logPaperEvent`). Future actions to log as they are implemented include (but are not limited to): trade confirmed, trade executed, trade cancelled, order placed, order filled, signal triggered.
 
 Rules:
 - Call `logAction` at the point where the action is taken, not after the fact.
@@ -265,6 +269,8 @@ Rules:
 - **Candle history backfill** — On startup `backfillAll` in `src/lib/backfill.ts` fetches up to `CANDLE_HISTORY_MAX` (200) candles per asset per interval from the Binance REST API, iterating intervals sequentially with a 300 ms gap between each to avoid rate-limit issues. Failures are swallowed. `fetchKlines` drops the last row while its candle is still in progress (`closeTime` not yet past): the candle stores hold **closed candles only**, so signals can't fire on a value that later changes, and the dashboard chart ends at the last closed candle. Don't put the forming candle back in the stores to make the chart look live; that would need a separate display-only path.
 - **Indicator warm-up** — Indicators are null until their minimum candle counts are met: SMA(n) / EMA(n) / BB(n) need n candles; RSI(14) needs 15; MACD(12,26,9) needs 34 (26 + 9 − 1), and `macdCross` needs 35. With a successful backfill these are met immediately at load time. Indicator-based alert rules return null (skip) when the required data isn't available yet — they do not fire false positives on insufficient history. Note: alert/proposal logic always uses fixed canonical defaults; only the chart overlays use user-configured periods.
 - **MACD crossover signals** — `macdCross` in `indicators.ts` reports a histogram sign change on the latest candle, with that candle's `openTime` as `at`. Alerts and proposals must use it, not the histogram's sign, which is nearly always true one way or the other. The crossing stays visible until the next candle closes (a whole day on `1d`), so both also skip it when they last fired at or after `at`. The cooldown alone isn't enough. Proposal fire times are in memory only, so a reload can log a current crossing again.
+- **Signal readiness gate** — `runEvaluation` in `App.svelte` skips coins whose price is older than `PRICE_MAX_AGE_MS` (60 s, `isPriceFresh`), and skips indicator alerts and proposals for an interval unless `candlesAreCurrent` (latest closed candle present, at most 3 missing among the last 35). Without it, the first tick after startup judged the previous session's candles, and one coin's tick judged other coins on saved prices. Check before calling `evaluateProposals`, not after: an emitted proposal uses up its cooldown. `refillGaps` downloads again on every price-feed `open` for coins that fail the check; without it, signals would stay blocked after a sleep or an offline start.
+- **Paper trading** — always on, no switch. `applyProposals` takes one `evaluateProposals` batch (same asset and interval) and does at most one thing. Totals live in `books`, so trimming `trades` (500) doesn't change results. `markPaperActivity` runs before trading in `runEvaluation`, so a gap lands on the positions that went through it. Disabling a coin freezes its positions and counts as a gap; `prunePaper` is for unsupported coins only, because dropping disabled ones would let users hide losing trades by accident. `paper-store.ts` saves immediately, not debounced, so a second tab sees the position before evaluating the same signal.
 - **Chart indicator settings** — `Chart.svelte` exposes a ⚙ toggle in the header that reveals an inline settings panel with number inputs for SMA fast/slow, EMA fast/slow, BB period/stddev, RSI period, and MACD fast/slow/signal. Settings are per-component-instance and not persisted (reset on page reload). Alerts and proposals are unaffected. All ten period variables are `export let` so `History.svelte` can read their current values via `bind:` — this has no visible effect on the dashboard (live chart) where those props are not bound.
 - **History view analysis panel** — Below the chart in `History.svelte`, three on-demand analysis buttons scan the loaded candles and produce chart annotations + a results list. **Candle Patterns** detects 11 formations (Doji, Hammer, Engulfing, Star, Soldiers/Crows) and marks each with a triangle above/below the candle. **Support & Resistance** finds horizontal price levels where the chart reversed ≥2 times and draws dashed lines across the chart. **Indicator Signals** finds candles where ≥2 independent indicator signals (RSI, MACD cross, BB breach, SMA/EMA cross) coincide and highlights those columns. All three modes produce a confidence badge (Low/Medium/High/Strong). Results are ephemeral — cleared when the user picks a different asset or preset, or clicks Clear. Analysis runs against the full loaded candle array (including warm-up candles) for accurate indicator values; only matches within the visible window are annotated.
 - **Candle deduplication** — `applyClosedCandle` deduplicates by `openTime` (new candle wins). `prependCandles` also deduplicates, with historical candles winning: both sources are final once closed, and this repairs partial candles saved by versions before 2026-12-18. On load, `candles.ts` also drops any saved candle that is still in progress. Both trim the result to `CANDLE_HISTORY_MAX` entries, keeping the most recent.

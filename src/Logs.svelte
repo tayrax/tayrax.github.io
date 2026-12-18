@@ -5,10 +5,12 @@
 
   const KIND_LABEL: Record<LogKind, string> = {
     alertDispatched: 'alert dispatched',
-    tradeProposed: 'trade proposed'
+    tradeProposed: 'trade proposed',
+    paperOpened: 'simulated buy',
+    paperClosed: 'simulated sell'
   };
 
-  const ALL_KINDS: readonly LogKind[] = ['alertDispatched', 'tradeProposed'] as const;
+  const ALL_KINDS: readonly LogKind[] = ['alertDispatched', 'tradeProposed', 'paperOpened', 'paperClosed'] as const;
 
   let filter: LogKind | 'all' = 'all';
 
@@ -73,7 +75,7 @@
                 <summary class="log-main">
                   <span class="ts">{formatTs(entry.ts)}</span>
                   <span class="kind-badge kind-{entry.kind}">{KIND_LABEL[entry.kind]}</span>
-                  {#if entry.kind === 'tradeProposed' && entry.data?.interval}
+                  {#if entry.data?.interval}
                     <span class="interval-badge">{entry.data.interval}</span>
                   {/if}
                   {#if entry.kind === 'tradeProposed' && entry.data?.direction === 'buy'}
@@ -221,6 +223,7 @@
   }
   .kind-alertDispatched { background: #1e3a5f; color: #93c5fd; }
   .kind-tradeProposed { background: #2d2200; color: #fbbf24; }
+  .kind-paperOpened, .kind-paperClosed { background: #2a1f3d; color: #c4b5fd; }
 
   .interval-badge {
     display: inline-block;

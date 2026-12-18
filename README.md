@@ -57,6 +57,11 @@ require a minimum candle history to compute:
 With a successful backfill these thresholds are met at load time. Without
 backfill, expect a warm-up period before indicator alerts can fire.
 
+Alerts and proposals are evaluated only with a live price (at most 60 seconds
+old). Indicator signals also need up-to-date candles: after the app was closed or
+offline, they wait for the missing candles to be downloaded, which also happens
+on every reconnect.
+
 MACD crossover alerts and proposals trigger when the histogram changes sign on
 the latest candle, once per crossover. They do not repeat while the trend
 continues.
@@ -71,6 +76,24 @@ flooding the log. No exchange account is required — proposals are informationa
 only. Stablecoins (USDC) never get proposals: their price is nearly flat, so
 indicator signals on them are noise (`isStablecoin` in
 `src/lib/coin-categories.ts`).
+
+### Paper trading
+
+The Paper trading page simulates the trade proposals: no real money, no exchange
+account. Rules are in `src/lib/paper-trading.ts`, amounts in `src/lib/config.ts`.
+
+- **Entry and exit:** every buy proposal opens a 100 USDT trade, with at most one
+  open position per coin and interval. A sell proposal for the same coin and
+  interval closes it, or the user does by hand. After a manual close, a later buy
+  proposal can open a new one. If buy and sell proposals arrive together, an open
+  position closes and no new one opens.
+- **Costs:** 0.1% fee and 0.05% slippage per side, so a trade at an unchanged
+  price loses about 0.30 USDT.
+- **Just holding:** the comparison is buying the same amount at the first entry
+  and keeping it, with the same costs.
+- **Not watched:** trades happen only while the app is open and connected. Time
+  without a live price (5 minutes or more) is added up per coin and shown.
+- The last 500 closed trades are kept; the results count all of them.
 
 ### History view
 

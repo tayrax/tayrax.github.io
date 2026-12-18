@@ -12,6 +12,7 @@
   import Logs from './Logs.svelte';
   import System from './System.svelte';
   import History from './History.svelte';
+  import Paper from './Paper.svelte';
   import Help from './Help.svelte';
   import { MANDATORY_ASSET, CANDLE_INTERVALS, DEFAULT_CHART_INTERVAL, SESSION_KEYS, type CandleInterval } from './lib/config';
   import type { AssetId } from './lib/config';
@@ -19,15 +20,18 @@
   import type { PriceFeedStatus, PriceProvider } from './lib/provider';
   import { BinancePriceFeed } from './lib/binance-price';
   import { BinanceKlineFeed } from './lib/binance';
-  import { applyTick, prices, pruneAssets } from './lib/prices';
+  import { applyTick, isPriceFresh, prices, pruneAssets } from './lib/prices';
   import { applyCandle, volumes, pruneVolumes } from './lib/volumes';
   import { applyClosedCandle, candleStores, pruneCandles } from './lib/candles';
   import type { CandleMap } from './lib/candles';
   import { backfillAll } from './lib/backfill';
+  import { candlesAreCurrent } from './lib/candle-freshness';
   import { computeIndicators } from './lib/indicators';
   import { alerts, evaluate, markFired, getAlertInterval, pruneAlertsForAssets } from './lib/alerts';
   import { evaluateProposals } from './lib/proposals';
   import { logAction } from './lib/logs';
+  import { markPaperActivity, paper, prunePaper, tradeProposals } from './lib/paper-store';
+  import { logPaperEvent } from './lib/paper-log';
   import {
     currentPermission,
     notify,
@@ -43,8 +47,8 @@
   let feedOpenSince: number | null = null;
   let permission: NotificationPermissionState = currentPermission();
   let showCoinSelector = false;
-  type AppView = 'dashboard' | 'logs' | 'system' | 'history';
-  const VIEWS: AppView[] = ['dashboard', 'logs', 'system', 'history'];
+  type AppView = 'dashboard' | 'logs' | 'system' | 'history' | 'paper';
+  const VIEWS: AppView[] = ['dashboard', 'logs', 'system', 'history', 'paper'];
   function restoreView(): AppView {
     const saved = sessionStorage.getItem(SESSION_KEYS.currentView);
     return VIEWS.includes(saved as AppView) ? (saved as AppView) : 'dashboard';
@@ -64,6 +68,25 @@
   let unsubFeedTick: (() => void) | null = null;
   let unsubFeedCandle: (() => void) | null = null;
 
+  // Downloads run one after another, so a refill check always sees the previous result.
+  let backfills: Promise<void> = Promise.resolve();
+
+  function backfill(assets: readonly AssetId[]): void {
+    backfills = backfills.then(() => backfillAll(assets));
+  }
+
+  // Downloads again for coins with missing candles: after a disconnection, or when an
+  // earlier download failed (e.g. the app was opened offline).
+  function refillGaps(): void {
+    backfills = backfills.then(() => {
+      const now = Date.now();
+      const incomplete = currentEnabledCache.filter((asset) =>
+        CANDLE_INTERVALS.some((iv) => !candlesAreCurrent(candlesByInterval[iv][asset] ?? [], iv, now))
+      );
+      return incomplete.length > 0 ? backfillAll(incomplete) : undefined;
+    });
+  }
+
   function startFeeds(assets: readonly AssetId[]): void {
     // Tear down existing feeds
     unsubFeedStatus?.();
@@ -77,8 +100,12 @@
 
     unsubFeedStatus = feed.onStatus((s) => {
       status = s;
-      if (s === 'open') feedOpenSince ??= Date.now();
-      else feedOpenSince = null;
+      if (s === 'open') {
+        feedOpenSince ??= Date.now();
+        refillGaps();
+      } else {
+        feedOpenSince = null;
+      }
     });
     unsubFeedTick = feed.onTick(({ asset, price, receivedAt }) => {
       applyTick(asset, price, receivedAt);
@@ -98,12 +125,17 @@
     const now = Date.now();
     const priceMap = getPricesSnapshot();
     const volumeMap = getVolumesSnapshot();
-    const enabled = new Set(currentEnabledCache);
+    // Only coins with a live price. The rest still hold a price from the last session or
+    // from before a disconnection; their next tick brings them back here.
+    const enabled = new Set(currentEnabledCache.filter((a) => isPriceFresh(priceMap[a], now)));
+    if (enabled.size === 0) return;
+    // Before trading, so a gap is counted on the positions that went through it
+    markPaperActivity([...enabled], now);
     for (const alert of getAlertsSnapshot()) {
       if (!enabled.has(alert.asset as AssetId)) continue;
       const alertInterval = getAlertInterval(alert);
       const assetCandles = candlesByInterval[alertInterval][alert.asset] ?? [];
-      const indicators = assetCandles.length > 0 ? computeIndicators(assetCandles) : undefined;
+      const indicators = candlesAreCurrent(assetCandles, alertInterval, now) ? computeIndicators(assetCandles) : undefined;
       const hit = evaluate(
         alert,
         { price: priceMap[alert.asset], volume: volumeMap[alert.asset], indicators },
@@ -122,7 +154,7 @@
     for (const interval of CANDLE_INTERVALS) {
       for (const asset of enabled) {
         const assetCandles = candlesByInterval[interval][asset] ?? [];
-        if (assetCandles.length === 0) continue;
+        if (!candlesAreCurrent(assetCandles, interval, now)) continue;
         const indicators = computeIndicators(assetCandles);
         const proposals = evaluateProposals(asset, interval, indicators, priceMap[asset], now);
         for (const p of proposals) {
@@ -133,6 +165,7 @@
             data: { interval: p.interval, signal: p.signal, direction: p.direction, indicatorValue: p.indicatorValue, price: p.price }
           });
         }
+        logPaperEvent(tradeProposals(proposals, priceMap[asset], now));
       }
     }
   };
@@ -180,7 +213,7 @@
     const newAssets = enabled.filter((a) => !currentEnabledCache.includes(a));
     currentEnabledCache = enabled;
     startFeeds(enabled);
-    if (newAssets.length > 0) void backfillAll(newAssets);
+    if (newAssets.length > 0) backfill(newAssets);
     if (!enabled.includes(selectedAsset as AssetId)) {
       selectedAsset = MANDATORY_ASSET;
     }
@@ -203,17 +236,19 @@
       ...Object.keys(get(volumes)),
       ...CANDLE_INTERVALS.flatMap((i) => Object.keys(get(candleStores[i]))),
       ...get(alerts).map((a) => a.asset),
+      ...Object.values(get(paper).books).map((b) => b.asset),
     ]);
     if (unsupported.size > 0) {
       pruneAssets(unsupported);
       pruneCandles(unsupported);
       pruneVolumes(unsupported);
       pruneAlertsForAssets(unsupported);
+      prunePaper(unsupported);
     }
 
     mounted = true;
     startFeeds(currentEnabledCache);
-    void backfillAll(currentEnabledCache);
+    backfill(currentEnabledCache);
   });
 
   onDestroy(() => {
@@ -300,6 +335,8 @@
 <System startTime={appStartTime} />
 {:else if currentView === 'history'}
 <History />
+{:else if currentView === 'paper'}
+<Paper />
 {/if}
 
 {#if showHelp}

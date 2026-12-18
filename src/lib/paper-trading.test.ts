@@ -14,7 +14,7 @@ import {
 import {
   PAPER_ACTIVITY_INTERVAL_MS,
   PAPER_GAP_MIN_MS,
-  PAPER_PRICE_MAX_AGE_MS,
+  PRICE_MAX_AGE_MS,
   PAPER_TRADES_MAX,
   type CandleInterval
 } from './config';
@@ -106,7 +106,7 @@ describe('applyProposals', () => {
 
   it('never trades on an old or missing price', () => {
     const buys = [proposal('buy')];
-    const limit = NOW - PAPER_PRICE_MAX_AGE_MS;
+    const limit = NOW - PRICE_MAX_AGE_MS;
     expect(applyProposals(emptyPaperState(), buys, at(1000, limit), NOW).event).not.toBeNull();
     expect(applyProposals(emptyPaperState(), buys, at(1000, limit - 1), NOW).event).toBeNull();
     expect(applyProposals(emptyPaperState(), buys, undefined, NOW).event).toBeNull();

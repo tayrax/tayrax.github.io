@@ -29,11 +29,17 @@
     </details>
     <details>
       <summary>Indicator alerts</summary>
-      <p>RSI, MACD, and Bollinger Band alerts need a short warm-up period to gather enough history before they can fire. With a normal internet connection this is invisible — the data loads in the background before you notice anything. A MACD crossover alert fires once, when the trend flips in the direction you chose. It won't repeat while that trend continues.</p>
+      <p>RSI, MACD, and Bollinger Band alerts need a short warm-up period to gather enough history before they can fire. With a normal internet connection this is invisible — the data loads in the background before you notice anything. After the app has been closed or offline, indicator signals wait until the missing history has been loaded. A MACD crossover alert fires once, when the trend flips in the direction you chose. It won't repeat while that trend continues.</p>
     </details>
     <details>
       <summary>Trade proposals</summary>
       <p>When the indicators suggest a potential trade opportunity, the app logs a proposal on the <em>Logs</em> page. A proposal can appear when a coin looks oversold or overbought (RSI), when its trend flips (MACD), or when its price breaks out of its usual range (Bollinger Bands). These are suggestions only — no orders are placed and no exchange account is needed. Each type of signal is rate-limited to one proposal per 30 minutes per coin and chart interval to keep the log readable. A MACD proposal appears only when the trend flips, not for as long as it lasts. Stablecoins such as USDC never get proposals, because their price barely moves.</p>
+    </details>
+    <details>
+      <summary>Paper trading</summary>
+      <p>The <em>Paper trading</em> page shows how the proposals would have done, using simulated trades and no real money. Every buy proposal opens a trade of 100 USDT, with at most one open per coin and chart interval. The next sell proposal for that coin and interval closes it, or you can close it yourself. After closing one by hand, a later buy proposal can open a new one. A typical fee (0.1%) and a slightly worse price (0.05%) are counted on each buy and sell, so a trade at an unchanged price loses about 0.30.</p>
+      <p><em>Just holding</em> is what you would have if you had bought the same amount at the first trade and kept it. If holding does better, the signals aren't helping.</p>
+      <p>Trades happen only while the app is open and connected, so signals are missed the rest of the time. <em>Not watched</em> shows how long that was for each coin; the longer it is, the less the result tells you. The last 500 closed trades are listed, but the results count all of them. <em>Reset</em> deletes everything and starts over.</p>
     </details>
     <details>
       <summary>History</summary>

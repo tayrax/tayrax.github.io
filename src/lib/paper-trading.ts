@@ -8,13 +8,12 @@ import {
   PAPER_ACTIVITY_INTERVAL_MS,
   PAPER_FEE_RATE,
   PAPER_GAP_MIN_MS,
-  PAPER_PRICE_MAX_AGE_MS,
   PAPER_SLIPPAGE_RATE,
   PAPER_TRADE_SIZE,
   PAPER_TRADES_MAX,
   type CandleInterval
 } from './config';
-import type { PriceMap, PriceState } from './prices';
+import { isPriceFresh, type PriceMap, type PriceState } from './prices';
 import type { TradeProposal, TradeSignal } from './proposals';
 
 // Amounts are in USDT. Entry and exit prices already include slippage.
@@ -80,9 +79,6 @@ export const emptyPaperState = (): PaperState => ({
 });
 
 export const paperKey = (asset: string, interval: CandleInterval): string => `${asset}:${interval}`;
-
-const isFresh = (price: PriceState | undefined, now: number): price is PriceState =>
-  price !== undefined && price.price > 0 && now - price.updatedAt <= PAPER_PRICE_MAX_AGE_MS;
 
 // Result of selling `quantity` at the market price, net of costs on both sides.
 const settle = (
@@ -176,7 +172,7 @@ export const applyProposals = (
   now: number
 ): PaperResult => {
   const unchanged: PaperResult = { state, event: null };
-  if (proposals.length === 0 || !isFresh(price, now)) return unchanged;
+  if (proposals.length === 0 || !isPriceFresh(price, now)) return unchanged;
   const key = paperKey(proposals[0].asset, proposals[0].interval);
   const sell = proposals.find((p) => p.direction === 'sell');
   if (key in state.positions) {
@@ -195,7 +191,7 @@ export const closeManually = (
   now: number
 ): PaperResult => {
   const key = paperKey(asset, interval);
-  if (!(key in state.positions) || !isFresh(price, now)) return { state, event: null };
+  if (!(key in state.positions) || !isPriceFresh(price, now)) return { state, event: null };
   return close(state, key, price.price, 'manual', now);
 };
 
