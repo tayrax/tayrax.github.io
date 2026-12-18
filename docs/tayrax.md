@@ -149,7 +149,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 ---
 
 ### Phase 3 — Semi-Automatic Trading
-> The bot suggests actions based on indicator signals. Exchange integration and order execution are deferred to Phase 3b; this phase focuses on proposal logic and auditability.
+> The bot suggests actions based on indicator signals. Order: 3a (proposals) → paper trading → 3b (real orders). Exchange integration and order execution are deferred to Phase 3b.
 
 **Phase 3a — Trade Proposals ✅ Completed (2026-04-20) (no exchange account required):**
 - `src/lib/proposals.ts` evaluates indicator state per asset on every price or volume update, using the stored candles, across all `CANDLE_INTERVALS`, and emits `TradeProposal` objects when signal conditions are met
@@ -157,6 +157,19 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 - Each proposal is logged via `logAction('tradeProposed', ...)` and appears on the Logs page with its interval shown as a badge
 - Per-asset+interval+signal cooldown (`PROPOSAL_COOLDOWN_MS`, 30 min) prevents flooding the log
 - No exchange account or API key needed
+
+**Paper Trading — next up (no exchange account required):**
+- Simulate trades from the proposals in `proposals.ts`, using live prices and no real money
+- Track simulated positions, trade history and P&L
+- Record every simulated trade in the action log, clearly marked as simulated
+
+> **Moved ahead of Phase 3b (decided 2026-12-18).** It was part of Phase 4. It needs no exchange account or API key, and it shows whether the proposals are any good before real money is involved. Phase 3b keeps its name so existing references stay valid.
+>
+> To settle before any code:
+> - **Entry and exit rules:** does every proposal open a trade, or only those the user confirms? What closes it (opposite signal, stop-loss/take-profit, manual)? Signals from several intervals can disagree on the same coin.
+> - **Sizing and costs:** starting balance, size per trade, and simulated fees and slippage. Without costs, results on short intervals look better than they would be.
+> - **Time away:** the app only runs while it is open, so signals and exits are missed when it's closed. Either accept the gaps and show them, or replay the missed candles on startup.
+> - **Measuring results:** what to compare against, e.g. simply holding the coin over the same period.
 
 **Phase 3b — Order execution (on hold, requires exchange API key):**
 - Connect to exchange account via API key (Binance, Kraken, or Coinbase)
@@ -168,7 +181,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 > - **API key storage:** with no backend, the exchange key lives in the browser. Compare: key entered per session and kept only in memory; encrypted at rest with a user passphrase (Web Crypto); restricting the key on the exchange side (trade-only, no withdrawals, IP allowlist where possible). `CLAUDE.md` requires flagging any sensitive data before it goes into `localStorage`.
 > - **Which exchange first:** Binance fits best (already the data source), but check whether its signed REST endpoints accept browser requests (CORS) for the needed calls.
 > - **Confirm/dismiss flow:** how a proposal from `proposals.ts` becomes a user-confirmed order, and the new `LogKind` entries (trade confirmed, cancelled, order placed, filled).
-> - **Safety limits** before any real order: max order size, a per-session enable switch, and testnet / paper mode first.
+> - **Safety limits** before any real order: max order size, a per-session enable switch, and the exchange's testnet first. Paper trading must be complete and its results reviewed before this phase starts.
 
 ---
 
@@ -178,7 +191,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 **Features:**
 - Define strategy rules (entry/exit conditions)
 - Risk management: stop-loss, take-profit, max position size
-- Paper trading mode (simulated, no real money) for strategy validation
+- Strategy validation in the paper trading mode built before Phase 3b, extended to run the configured strategies
 - Live trading mode with real exchange orders
 - Audit log of all automated decisions
 
