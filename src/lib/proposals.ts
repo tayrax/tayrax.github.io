@@ -3,7 +3,7 @@
 
 import type { IndicatorValues } from './indicators';
 import type { PriceState } from './prices';
-import { PROPOSAL_COOLDOWN_MS, type CandleInterval } from './config';
+import { PROPOSAL_COOLDOWN_MS, STORAGE_KEYS, type CandleInterval } from './config';
 import { isStablecoin } from './coin-categories';
 
 export type TradeDirection = 'buy' | 'sell';
@@ -26,7 +26,40 @@ export type TradeProposal = {
   message: string;
 };
 
-const lastFired = new Map<string, number>();
+type StoredCooldowns = { version: 1; lastFired: Record<string, number> };
+
+const loadCooldowns = (): Map<string, number> => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.proposalCooldowns);
+    if (!raw) return new Map();
+    const parsed = JSON.parse(raw) as StoredCooldowns;
+    if (parsed?.version !== 1 || !parsed.lastFired) return new Map();
+    // A time in the future (the clock was moved back) would silence the signal until then
+    const now = Date.now();
+    return new Map(Object.entries(parsed.lastFired).filter(([, at]) => at <= now));
+  } catch {
+    return new Map();
+  }
+};
+
+const persistCooldowns = (): void => {
+  const payload: StoredCooldowns = { version: 1, lastFired: Object.fromEntries(lastFired) };
+  try {
+    localStorage.setItem(STORAGE_KEYS.proposalCooldowns, JSON.stringify(payload));
+  } catch {
+    // quota or unavailable — ignore
+  }
+};
+
+// When each asset+interval+signal last fired. Saved, so a reload doesn't repeat
+// proposals, and shared with other open tabs.
+let lastFired = loadCooldowns();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (e.key === STORAGE_KEYS.proposalCooldowns) lastFired = loadCooldowns();
+  });
+}
 
 const cooldownKey = (asset: string, interval: CandleInterval, signal: TradeSignal): string =>
   `${asset}:${interval}:${signal}`;
@@ -38,6 +71,7 @@ const onCooldown = (asset: string, interval: CandleInterval, signal: TradeSignal
 
 export const resetCooldowns = (): void => {
   lastFired.clear();
+  persistCooldowns();
 };
 
 const fmt = (n: number): string =>
@@ -98,5 +132,6 @@ export const evaluateProposals = (
       `broke above upper Bollinger Band ($${fmt(indicators.bb20.upper)}), consider selling (price $${fmt(p)})`);
   }
 
+  if (results.length > 0) persistCooldowns();
   return results;
 };

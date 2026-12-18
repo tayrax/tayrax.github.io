@@ -1,8 +1,9 @@
 // Copyright (c) Jeremías Casteglione <jrmsdev@gmail.com>
 // See LICENSE file.
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { evaluateProposals, resetCooldowns } from './proposals';
+import { STORAGE_KEYS } from './config';
 import type { IndicatorValues } from './indicators';
 import type { PriceState } from './prices';
 
@@ -173,5 +174,57 @@ describe('evaluateProposals', () => {
     expect(result[0].price).toBe(50000);
     expect(typeof result[0].message).toBe('string');
     expect(result[0].message.length).toBeGreaterThan(0);
+  });
+});
+
+describe('saved cooldowns', () => {
+  const ind = makeIndicators({ rsi14: 25 });
+  const price = makePrice(50000);
+  const reload = async (): Promise<typeof import('./proposals')> => {
+    vi.resetModules();
+    return import('./proposals');
+  };
+
+  beforeEach(() => resetCooldowns());
+
+  it('keeps the cooldown after a reload, until it expires', async () => {
+    evaluateProposals('bitcoin', '1m', ind, price, NOW);
+    const fresh = await reload();
+    expect(fresh.evaluateProposals('bitcoin', '1m', ind, price, NOW + 1000)).toEqual([]);
+    expect(fresh.evaluateProposals('ethereum', '1m', ind, price, NOW + 1000)).toHaveLength(1);
+    expect(fresh.evaluateProposals('bitcoin', '1m', ind, price, NOW + 31 * 60 * 1000)).toHaveLength(1);
+  });
+
+  it('does not repeat a MACD crossover after a reload, however long it lasts', async () => {
+    const cross = makeIndicators({
+      macd: { macd: 1, signal: 0.5, histogram: 0.5 },
+      macdCross: { direction: 'bullish', at: NOW }
+    });
+    evaluateProposals('bitcoin', '1d', cross, price, NOW);
+    const fresh = await reload();
+    expect(fresh.evaluateProposals('bitcoin', '1d', cross, price, NOW + 20 * 60 * 60 * 1000)).toEqual([]);
+  });
+
+  it('follows proposals made in another tab', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.proposalCooldowns,
+      JSON.stringify({ version: 1, lastFired: { 'bitcoin:1m:rsiOversold': NOW } })
+    );
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEYS.proposalCooldowns }));
+    expect(evaluateProposals('bitcoin', '1m', ind, price, NOW + 1000)).toEqual([]);
+  });
+
+  it('ignores saved times in the future, corrupt data and unknown versions', async () => {
+    const now = Date.now();
+    const lastFired = { 'bitcoin:1m:rsiOversold': now + 60 * 60 * 1000 };
+    for (const raw of [
+      JSON.stringify({ version: 1, lastFired }),
+      JSON.stringify({ version: 9, lastFired: { 'bitcoin:1m:rsiOversold': now } }),
+      'not-json{'
+    ]) {
+      localStorage.setItem(STORAGE_KEYS.proposalCooldowns, raw);
+      const fresh = await reload();
+      expect(fresh.evaluateProposals('bitcoin', '1m', ind, price, now)).toHaveLength(1);
+    }
   });
 });

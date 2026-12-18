@@ -113,7 +113,8 @@ export const STORAGE_KEYS = {
   logs: 'tayrax.logs.v1',
   enabledAssets: 'tayrax.enabledAssets.v1',
   disabledAt: 'tayrax.disabledAt.v1',
-  paper: 'tayrax.paper.v1'
+  paper: 'tayrax.paper.v1',
+  proposalCooldowns: 'tayrax.proposalCooldowns.v1'
 } as const;
 
 export const SESSION_KEYS = {

@@ -72,10 +72,10 @@ When indicator conditions are met, the app emits a trade proposal and records it
 in the action log (Logs page). Triggers: RSI oversold (<30) or overbought (>70),
 MACD bullish or bearish crossover, Bollinger Band breakout above or below. Each
 signal is subject to a **30-minute cooldown per asset per interval** to avoid
-flooding the log. No exchange account is required — proposals are informational
-only. Stablecoins (USDC) never get proposals: their price is nearly flat, so
-indicator signals on them are noise (`isStablecoin` in
-`src/lib/coin-categories.ts`).
+flooding the log. The cooldown is saved, so reloading the app doesn't reset it.
+No exchange account is required — proposals are informational only. Stablecoins
+(USDC) never get proposals: their price is nearly flat, so indicator signals on
+them are noise (`isStablecoin` in `src/lib/coin-categories.ts`).
 
 ### Paper trading
 

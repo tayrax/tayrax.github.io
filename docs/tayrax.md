@@ -156,7 +156,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 - `src/lib/proposals.ts` evaluates indicator state per asset on every price or volume update, using the stored candles, across all `CANDLE_INTERVALS`, and emits `TradeProposal` objects when signal conditions are met
 - Signal triggers: RSI oversold/overbought, MACD bullish/bearish crossover, Bollinger Band breakout. Until 2026-12-18 the MACD alert and proposal fired on the histogram's sign rather than on a change of sign; both now use `macdCross` from `indicators.ts`, once per crossing
 - Each proposal is logged via `logAction('tradeProposed', ...)` and appears on the Logs page with its interval shown as a badge
-- Per-asset+interval+signal cooldown (`PROPOSAL_COOLDOWN_MS`, 30 min) prevents flooding the log
+- Per-asset+interval+signal cooldown (`PROPOSAL_COOLDOWN_MS`, 30 min) prevents flooding the log. Saved in `localStorage` since 2026-12-18, so reloading doesn't repeat proposals or reopen simulated trades
 - No exchange account or API key needed
 
 **Paper Trading ✅ Built (2026-12-18), collecting results (no exchange account required):**
