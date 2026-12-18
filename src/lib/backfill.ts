@@ -50,6 +50,8 @@ const parseRow = (row: BinanceKlineRow): OHLCVCandle | null => {
   };
 };
 
+// Returns closed candles only. Binance's last row is the candle still in progress;
+// storing it would feed indicators a value that changes before the candle closes.
 export const fetchKlines = async (
   asset: string,
   interval: CandleInterval = '1m',
@@ -61,10 +63,11 @@ export const fetchKlines = async (
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Binance klines ${symbol}: HTTP ${res.status}`);
   const rows = (await res.json()) as BinanceKlineRow[];
+  const now = Date.now();
   const out: OHLCVCandle[] = [];
   for (const row of rows) {
     const candle = parseRow(row);
-    if (candle) out.push(candle);
+    if (candle && candle.closeTime < now) out.push(candle);
   }
   return out;
 };

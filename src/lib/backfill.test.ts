@@ -45,6 +45,17 @@ describe('fetchKlines', () => {
     expect(result[0].closeTime).toBe(1_059_999);
   });
 
+  it('drops the candle still in progress', async () => {
+    const now = Date.now();
+    const rows = [makeRow(now - 90_000, '100.5'), makeRow(now - 30_000, '101.0')];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => rows
+    }));
+    const result = await fetchKlines('bitcoin');
+    expect(result.map((c) => c.openTime)).toEqual([now - 90_000]);
+  });
+
   it('returns empty array for unknown asset (no Binance symbol)', async () => {
     const result = await fetchKlines('unknowncoin');
     expect(result).toHaveLength(0);

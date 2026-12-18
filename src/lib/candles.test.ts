@@ -1,9 +1,9 @@
 // Copyright (c) Jeremías Casteglione <jrmsdev@gmail.com>
 // See LICENSE file.
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { CANDLE_HISTORY_MAX } from './config';
+import { CANDLE_HISTORY_MAX, CANDLE_STORAGE_KEYS } from './config';
 import { candleStores, applyClosedCandle, prependCandles } from './candles';
 import type { OHLCVCandle } from './candles';
 import type { ClosedCandle } from './binance';
@@ -86,13 +86,13 @@ describe('prependCandles', () => {
     expect(list[list.length - 1].openTime).toBe(5000);
   });
 
-  it('does not overwrite live candles with historical ones (live wins)', () => {
+  it('replaces a stored candle with the historical one (historical wins)', () => {
     const asset = uniqueAsset();
     applyClosedCandle('1m', makeClosedCandle(asset, 3000, 999));
     prependCandles('1m', asset, [makeOHLCV(3000, 111)]);
     const list = get(candleStores['1m'])[asset];
     expect(list).toHaveLength(1);
-    expect(list[0].close).toBe(999); // live value preserved
+    expect(list[0].close).toBe(111);
   });
 
   it('does nothing for an empty array', () => {
@@ -110,5 +110,20 @@ describe('prependCandles', () => {
     applyClosedCandle('1m', makeClosedCandle(asset, CANDLE_HISTORY_MAX * 1000));
     prependCandles('1m', asset, historical);
     expect(get(candleStores['1m'])[asset]).toHaveLength(CANDLE_HISTORY_MAX);
+  });
+});
+
+describe('loading saved candles', () => {
+  it('drops a saved candle that is still in progress and keeps closed ones', async () => {
+    const now = Date.now();
+    const closed = makeOHLCV(now - 90_000);
+    const inProgress = makeOHLCV(now - 30_000);
+    localStorage.setItem(
+      CANDLE_STORAGE_KEYS['1m'],
+      JSON.stringify({ version: 1, assets: { bitcoin: { candles: [closed, inProgress] } } })
+    );
+    vi.resetModules();
+    const fresh = await import('./candles');
+    expect(get(fresh.candleStores['1m']).bitcoin).toEqual([closed]);
   });
 });

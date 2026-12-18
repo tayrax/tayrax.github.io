@@ -34,9 +34,12 @@ function makeStore(storageKey: string): CandleStore {
       if (!raw) return {};
       const parsed = JSON.parse(raw) as PersistedPayload;
       if (parsed?.version !== 1 || !parsed.assets) return {};
+      const now = Date.now();
       const out: CandleMap = {};
       for (const [asset, entry] of Object.entries(parsed.assets)) {
-        if (Array.isArray(entry.candles)) out[asset] = entry.candles;
+        // Older versions also saved the candle in progress: drop it if it's still open.
+        // One whose period has ended since is corrected by the backfill (prependCandles).
+        if (Array.isArray(entry.candles)) out[asset] = entry.candles.filter((c) => c.closeTime < now);
       }
       return out;
     } catch {
@@ -94,13 +97,16 @@ function makeStore(storageKey: string): CandleStore {
     });
   };
 
+  // `historical` must hold closed candles only. They win over stored ones with the same
+  // openTime: closed candles are final, while a stored one may be a partial candle
+  // saved by an older version.
   const prependCandles = (asset: string, historical: OHLCVCandle[]): void => {
     if (historical.length === 0) return;
     store.update((map) => {
       const existing = map[asset] ?? [];
-      const existingTimes = new Set(existing.map((c) => c.openTime));
-      const fresh = historical.filter((c) => !existingTimes.has(c.openTime));
-      const merged = [...fresh, ...existing].sort((a, b) => a.openTime - b.openTime);
+      const historicalTimes = new Set(historical.map((c) => c.openTime));
+      const kept = existing.filter((c) => !historicalTimes.has(c.openTime));
+      const merged = [...historical, ...kept].sort((a, b) => a.openTime - b.openTime);
       const trimmed =
         merged.length > CANDLE_HISTORY_MAX
           ? merged.slice(merged.length - CANDLE_HISTORY_MAX)

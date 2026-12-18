@@ -25,6 +25,7 @@
     <details>
       <summary>Charts and indicators</summary>
       <p>When you open the app, recent price history is loaded automatically so charts and indicators (SMA, EMA, Bollinger Bands, RSI, MACD) are ready immediately. If that initial load fails, everything still works — it just takes a few minutes of live data to catch up. Use the ⚙ button on any chart to adjust indicator periods to your preference.</p>
+      <p>Dashboard charts show completed candles only. On the 1-day chart, for example, today's candle appears once the day is over (midnight UTC). For the current price, look at the price card.</p>
     </details>
     <details>
       <summary>Indicator alerts</summary>
@@ -32,7 +33,7 @@
     </details>
     <details>
       <summary>Trade proposals</summary>
-      <p>When the indicators suggest a potential trade opportunity, the app logs a proposal on the <em>Logs</em> page. These are suggestions only — no orders are placed and no exchange account is needed. Each type of signal is rate-limited to one proposal per 30 minutes per coin and chart interval to keep the log readable. A MACD proposal appears only when the trend flips, not for as long as it lasts. Stablecoins such as USDC never get proposals, because their price barely moves.</p>
+      <p>When the indicators suggest a potential trade opportunity, the app logs a proposal on the <em>Logs</em> page. A proposal can appear when a coin looks oversold or overbought (RSI), when its trend flips (MACD), or when its price breaks out of its usual range (Bollinger Bands). These are suggestions only — no orders are placed and no exchange account is needed. Each type of signal is rate-limited to one proposal per 30 minutes per coin and chart interval to keep the log readable. A MACD proposal appears only when the trend flips, not for as long as it lasts. Stablecoins such as USDC never get proposals, because their price barely moves.</p>
     </details>
     <details>
       <summary>History</summary>

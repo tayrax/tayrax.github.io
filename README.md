@@ -37,6 +37,10 @@ REST API (`/api/v3/klines`) for each monitored asset across all chart intervals
 If the backfill fetch fails (network error, rate limit), these indicators become
 available as live candles arrive via the WebSocket stream instead.
 
+Only closed candles are stored, so dashboard charts and indicators leave out the
+candle still in progress: on `1d`, today's candle appears after it closes at
+00:00 UTC. The current price is on the price card.
+
 Chart indicator periods are user-configurable per chart via the ⚙ button
 (defaults: SMA 20/50, EMA 12/26, BB 20/2σ, RSI 14, MACD 12/26/9). These
 settings are per-session and reset on page reload. Alert and proposal logic
