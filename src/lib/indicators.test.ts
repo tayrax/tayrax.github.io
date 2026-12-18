@@ -2,7 +2,7 @@
 // See LICENSE file.
 
 import { describe, it, expect } from 'vitest';
-import { sma, ema, rsi, macd, bollingerBands, computeIndicators } from './indicators';
+import { sma, ema, rsi, macd, macdCross, bollingerBands, computeIndicators } from './indicators';
 import type { OHLCVCandle } from './candles';
 
 const makeCandles = (closes: number[]): OHLCVCandle[] =>
@@ -133,6 +133,33 @@ describe('bollingerBands', () => {
   });
 });
 
+describe('macdCross', () => {
+  // Oscillating prices, so the histogram changes sign several times
+  const candles = makeCandles(Array.from({ length: 180 }, (_, i) => 100 + 10 * Math.sin(i / 8)))
+    .map((c, i) => ({ ...c, openTime: i * 60_000 }));
+
+  it('reports a cross only on candles where the histogram changes sign', () => {
+    const seen = { bullish: 0, bearish: 0 };
+    let quiet = 0;
+    for (let n = 1; n <= candles.length; n++) {
+      const prev = macd(candles.slice(0, n - 1));
+      const cur = macd(candles.slice(0, n));
+      const cross = macdCross(candles.slice(0, n));
+      if (prev === null || cur === null || Math.sign(prev.histogram) === Math.sign(cur.histogram)) {
+        expect(cross).toBeNull();
+        quiet++;
+        continue;
+      }
+      const direction = cur.histogram > 0 ? 'bullish' : 'bearish';
+      expect(cross).toEqual({ direction, at: candles[n - 1].openTime });
+      seen[direction]++;
+    }
+    expect(seen.bullish).toBeGreaterThan(0);
+    expect(seen.bearish).toBeGreaterThan(0);
+    expect(quiet).toBeGreaterThan(100);
+  });
+});
+
 describe('computeIndicators', () => {
   it('returns all nulls for an empty array', () => {
     const ind = computeIndicators([]);
@@ -142,6 +169,7 @@ describe('computeIndicators', () => {
     expect(ind.ema26).toBeNull();
     expect(ind.rsi14).toBeNull();
     expect(ind.macd).toBeNull();
+    expect(ind.macdCross).toBeNull();
     expect(ind.bb20).toBeNull();
   });
 

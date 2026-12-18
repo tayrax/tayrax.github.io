@@ -13,6 +13,7 @@ const makeIndicators = (overrides: Partial<IndicatorValues> = {}): IndicatorValu
   ema26: null,
   rsi14: null,
   macd: null,
+  macdCross: null,
   bb20: null,
   ...overrides
 });
@@ -66,20 +67,38 @@ describe('evaluateProposals', () => {
     expect(result[0].direction).toBe('sell');
   });
 
-  it('emits macdBullish buy when histogram > 0', () => {
-    const ind = makeIndicators({ macd: { macd: 1, signal: 0.5, histogram: 0.5 } });
+  it('emits macdBullish buy on a bullish crossover', () => {
+    const ind = makeIndicators({ macd: { macd: 1, signal: 0.5, histogram: 0.5 }, macdCross: { direction: 'bullish', at: NOW } });
     const result = evaluateProposals('bitcoin', '1m', ind, makePrice(50000), NOW);
     expect(result).toHaveLength(1);
     expect(result[0].signal).toBe('macdBullish');
     expect(result[0].direction).toBe('buy');
   });
 
-  it('emits macdBearish sell when histogram < 0', () => {
-    const ind = makeIndicators({ macd: { macd: -1, signal: -0.5, histogram: -0.5 } });
+  it('emits macdBearish sell on a bearish crossover', () => {
+    const ind = makeIndicators({ macd: { macd: -1, signal: -0.5, histogram: -0.5 }, macdCross: { direction: 'bearish', at: NOW } });
     const result = evaluateProposals('bitcoin', '1m', ind, makePrice(50000), NOW);
     expect(result).toHaveLength(1);
     expect(result[0].signal).toBe('macdBearish');
     expect(result[0].direction).toBe('sell');
+  });
+
+  it('does not emit MACD proposals without a crossover', () => {
+    for (const histogram of [0.5, -0.5]) {
+      const ind = makeIndicators({ macd: { macd: 1, signal: 1 - histogram, histogram } });
+      expect(evaluateProposals('bitcoin', '1m', ind, makePrice(50000), NOW)).toEqual([]);
+    }
+  });
+
+  it('emits one MACD proposal per crossover, even after the cooldown expires', () => {
+    const macd = { macd: 1, signal: 0.5, histogram: 0.5 };
+    const price = makePrice(50000);
+    const later = NOW + 31 * 60 * 1000;
+    const cross = makeIndicators({ macd, macdCross: { direction: 'bullish', at: NOW } });
+    expect(evaluateProposals('bitcoin', '1d', cross, price, NOW)).toHaveLength(1);
+    expect(evaluateProposals('bitcoin', '1d', cross, price, later)).toEqual([]);
+    const newer = makeIndicators({ macd, macdCross: { direction: 'bullish', at: later } });
+    expect(evaluateProposals('bitcoin', '1d', newer, price, later)).toHaveLength(1);
   });
 
   it('emits bbBreakBelow buy when price < BB lower', () => {
@@ -101,7 +120,8 @@ describe('evaluateProposals', () => {
   it('can emit multiple proposals at once', () => {
     const ind = makeIndicators({
       rsi14: 25,
-      macd: { macd: 1, signal: 0.5, histogram: 0.5 }
+      macd: { macd: 1, signal: 0.5, histogram: 0.5 },
+      macdCross: { direction: 'bullish', at: NOW }
     });
     const result = evaluateProposals('bitcoin', '1m', ind, makePrice(50000), NOW);
     expect(result).toHaveLength(2);
@@ -135,7 +155,8 @@ describe('evaluateProposals', () => {
   it('cooldown is per signal — different signal fires independently', () => {
     const ind = makeIndicators({
       rsi14: 25,
-      macd: { macd: 1, signal: 0.5, histogram: 0.5 }
+      macd: { macd: 1, signal: 0.5, histogram: 0.5 },
+      macdCross: { direction: 'bullish', at: NOW }
     });
     const price = makePrice(50000);
     // First call fires both

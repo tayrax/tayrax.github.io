@@ -75,14 +75,17 @@ export const evaluateProposals = (
       `RSI(14) ${indicators.rsi14.toFixed(1)} — overbought, consider selling (price $${fmt(p)})`);
   }
 
-  if (indicators.macd !== null && indicators.macd.histogram > 0) {
-    emit('macdBullish', 'buy', indicators.macd.histogram,
-      `MACD bullish crossover (histogram ${indicators.macd.histogram.toFixed(4)}, price $${fmt(p)})`);
-  }
-
-  if (indicators.macd !== null && indicators.macd.histogram < 0) {
-    emit('macdBearish', 'sell', indicators.macd.histogram,
-      `MACD bearish crossover (histogram ${indicators.macd.histogram.toFixed(4)}, price $${fmt(p)})`);
+  const { macd, macdCross } = indicators;
+  if (macd !== null && macdCross !== null) {
+    const bullish = macdCross.direction === 'bullish';
+    const signal: TradeSignal = bullish ? 'macdBullish' : 'macdBearish';
+    // The crossing stays on the latest candle until the next one closes, which can
+    // outlast the cooldown on long intervals: propose once for it.
+    const last = lastFired.get(cooldownKey(asset, interval, signal));
+    if (last === undefined || last < macdCross.at) {
+      emit(signal, bullish ? 'buy' : 'sell', macd.histogram,
+        `MACD ${macdCross.direction} crossover (histogram ${macd.histogram.toFixed(4)}, price $${fmt(p)})`);
+    }
   }
 
   if (indicators.bb20 !== null && p < indicators.bb20.lower) {

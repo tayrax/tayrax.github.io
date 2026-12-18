@@ -90,7 +90,7 @@ tayrax/
 
 Assets are defined in two layers — no separate implementation needed per coin:
 
-- **`SUPPORTED_ASSETS`** (`src/lib/config.ts`) — the static registry of every coin the app knows about (currently 47). Adding a coin = adding its id here plus its Binance pair in `BINANCE_SYMBOL` (`src/lib/symbols.ts`).
+- **`SUPPORTED_ASSETS`** (`src/lib/config.ts`) — the static registry of every coin the app knows about (currently 48). Adding a coin = adding its id here plus its Binance pair in `BINANCE_SYMBOL` (`src/lib/symbols.ts`).
 - **`enabledAssets`** (`src/lib/enabled-assets.ts`) — the user's persisted selection, managed in the `CoinSelector` (removable chips for enabled coins plus a type-ahead "Add coin…" search). Only enabled coins are streamed, up to `MAX_ENABLED_ASSETS` (4) at a time. Bitcoin is mandatory and cannot be disabled; it is also the only coin enabled on first load.
 
 A disabled coin keeps its stored history for 3 days, so re-enabling it within that window restores everything without a new backfill. After that its data is pruned on startup.
@@ -152,8 +152,8 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 > The bot suggests actions based on indicator signals. Exchange integration and order execution are deferred to Phase 3b; this phase focuses on proposal logic and auditability.
 
 **Phase 3a — Trade Proposals ✅ Completed (2026-04-20) (no exchange account required):**
-- `src/lib/proposals.ts` evaluates indicator state per asset on every candle close, across all `CANDLE_INTERVALS`, and emits `TradeProposal` objects when signal conditions are met
-- Signal triggers: RSI oversold/overbought, MACD bullish/bearish crossover, Bollinger Band breakout
+- `src/lib/proposals.ts` evaluates indicator state per asset on every price or volume update, using the stored candles, across all `CANDLE_INTERVALS`, and emits `TradeProposal` objects when signal conditions are met
+- Signal triggers: RSI oversold/overbought, MACD bullish/bearish crossover, Bollinger Band breakout. Until 2026-12-18 the MACD alert and proposal fired on the histogram's sign rather than on a change of sign; both now use `macdCross` from `indicators.ts`, once per crossing
 - Each proposal is logged via `logAction('tradeProposed', ...)` and appears on the Logs page with its interval shown as a badge
 - Per-asset+interval+signal cooldown (`PROPOSAL_COOLDOWN_MS`, 30 min) prevents flooding the log
 - No exchange account or API key needed
@@ -255,4 +255,4 @@ The asset ids (e.g. `sei-network`, `immutable-x`) originally followed CoinCap's 
 
 ### CoinSelector UX at scale
 
-Partly addressed: the `CoinSelector` is no longer a flat checkbox list. It shows enabled coins as chips and adds new ones through a type-ahead search over `SUPPORTED_ASSETS`, so list length no longer matters for layout. ✅ Search also matches tickers (`BNB`, `DOT`, `AVAX`) and shows them next to each suggestion (`src/lib/coin-search.ts`). ✅ Category chips (Layer 1, Layer 2, DeFi, Infra / AI, Gaming, Meme) let users browse without knowing what to type (`src/lib/coin-categories.ts`, one hand-maintained category per coin).
+Partly addressed: the `CoinSelector` is no longer a flat checkbox list. It shows enabled coins as chips and adds new ones through a type-ahead search over `SUPPORTED_ASSETS`, so list length no longer matters for layout. ✅ Search also matches tickers (`BNB`, `DOT`, `AVAX`) and shows them next to each suggestion (`src/lib/coin-search.ts`). ✅ Category chips (Layer 1, Layer 2, DeFi, Infra / AI, Gaming, Meme, Stablecoin) let users browse without knowing what to type (`src/lib/coin-categories.ts`, one hand-maintained category per coin).

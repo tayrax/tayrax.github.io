@@ -171,17 +171,14 @@ export const evaluate = (alert: StoredAlert, ctx: EvalContext, now: number): Eva
     }
     case 'macdCross': {
       if (!ctx.indicators) return null;
-      const { macd } = ctx.indicators;
-      if (macd === null) return null;
-      if (alert.direction === 'bullish') {
-        return macd.histogram > 0
-          ? { alert, message: `MACD bullish crossover (histogram ${macd.histogram.toFixed(4)})` }
-          : null;
-      } else {
-        return macd.histogram < 0
-          ? { alert, message: `MACD bearish crossover (histogram ${macd.histogram.toFixed(4)})` }
-          : null;
-      }
+      const { macd, macdCross } = ctx.indicators;
+      if (macd === null || macdCross === null || macdCross.direction !== alert.direction) return null;
+      // The crossing stays on the latest candle until the next one closes: fire once for it.
+      if (alert.lastFiredAt !== null && alert.lastFiredAt >= macdCross.at) return null;
+      return {
+        alert,
+        message: `MACD ${alert.direction} crossover (histogram ${macd.histogram.toFixed(4)})`
+      };
     }
     case 'bbBreakout': {
       if (!ctx.indicators || !ctx.price) return null;

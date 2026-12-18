@@ -9,6 +9,13 @@ export type MACDResult = {
   histogram: number;
 };
 
+// A MACD histogram sign change on the latest candle. `at` is that candle's
+// openTime, so consumers can act once per crossing.
+export type MACDCross = {
+  direction: 'bullish' | 'bearish';
+  at: number;
+};
+
 export type BollingerBandsResult = {
   upper: number;
   middle: number;
@@ -22,6 +29,7 @@ export type IndicatorValues = {
   ema26: number | null;
   rsi14: number | null;
   macd: MACDResult | null;
+  macdCross: MACDCross | null;
   bb20: BollingerBandsResult | null;
 };
 
@@ -125,6 +133,18 @@ export const macd = (
   };
 };
 
+// Returns the crossing that happened on the last candle, or null if the histogram
+// kept its sign or there isn't enough data (one candle more than macd() needs).
+export const macdCross = (candles: OHLCVCandle[]): MACDCross | null => {
+  const current = macd(candles);
+  const previous = macd(candles.slice(0, -1));
+  if (current === null || previous === null) return null;
+  const at = candles[candles.length - 1].openTime;
+  if (previous.histogram <= 0 && current.histogram > 0) return { direction: 'bullish', at };
+  if (previous.histogram >= 0 && current.histogram < 0) return { direction: 'bearish', at };
+  return null;
+};
+
 // Returns Bollinger Bands (upper, middle, lower) for the last candle.
 export const bollingerBands = (
   candles: OHLCVCandle[],
@@ -151,5 +171,6 @@ export const computeIndicators = (candles: OHLCVCandle[]): IndicatorValues => ({
   ema26: ema(candles, 26),
   rsi14: rsi(candles, 14),
   macd: macd(candles),
+  macdCross: macdCross(candles),
   bb20: bollingerBands(candles, 20)
 });

@@ -46,21 +46,26 @@ Indicator-based alert rules (RSI, MACD crossover, Bollinger Band breakout)
 require a minimum candle history to compute:
 
 - **RSI(14)**: needs 15+ candles
-- **MACD(12,26,9)**: needs 34+ candles (26 + 9 signal periods − 1)
+- **MACD(12,26,9)**: needs 34+ candles (26 + 9 signal periods − 1); crossover
+  alerts need one more, to compare with the previous candle
 - **Bollinger Bands(20)**: needs 20+ candles
 
 With a successful backfill these thresholds are met at load time. Without
 backfill, expect a warm-up period before indicator alerts can fire.
 
+MACD crossover alerts and proposals trigger when the histogram changes sign on
+the latest candle, once per crossover. They do not repeat while the trend
+continues.
+
 ### Trade proposals
 
-When indicator conditions are met on a closed candle, the app emits a trade
-proposal and records it in the action log (Logs page). Triggers: RSI oversold
-(<30) or overbought (>70), MACD bullish or bearish crossover, Bollinger Band
-breakout above or below. Each signal is subject to a **30-minute cooldown per
-asset per interval** to avoid flooding the log. No exchange account is required
-— proposals are informational only. Stablecoins (USDC) never get proposals: their
-price is nearly flat, so indicator signals on them are noise (`isStablecoin` in
+When indicator conditions are met, the app emits a trade proposal and records it
+in the action log (Logs page). Triggers: RSI oversold (<30) or overbought (>70),
+MACD bullish or bearish crossover, Bollinger Band breakout above or below. Each
+signal is subject to a **30-minute cooldown per asset per interval** to avoid
+flooding the log. No exchange account is required — proposals are informational
+only. Stablecoins (USDC) never get proposals: their price is nearly flat, so
+indicator signals on them are noise (`isStablecoin` in
 `src/lib/coin-categories.ts`).
 
 ### History view

@@ -195,22 +195,22 @@ describe('evaluate — rsiBelow', () => {
   const now = Date.now();
 
   it('fires when RSI is below the threshold', () => {
-    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 25, macd: null, bb20: null } };
+    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 25, macd: null, macdCross: null, bb20: null } };
     expect(evaluate(alert, ctx, now)).not.toBeNull();
   });
 
   it('does not fire when RSI equals the threshold', () => {
-    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 30, macd: null, bb20: null } };
+    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 30, macd: null, macdCross: null, bb20: null } };
     expect(evaluate(alert, ctx, now)).toBeNull();
   });
 
   it('does not fire when RSI is above the threshold', () => {
-    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 45, macd: null, bb20: null } };
+    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 45, macd: null, macdCross: null, bb20: null } };
     expect(evaluate(alert, ctx, now)).toBeNull();
   });
 
   it('does not fire when rsi14 is null (not enough data)', () => {
-    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null, bb20: null } };
+    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null, macdCross: null, bb20: null } };
     expect(evaluate(alert, ctx, now)).toBeNull();
   });
 
@@ -224,12 +224,12 @@ describe('evaluate — rsiAbove', () => {
   const now = Date.now();
 
   it('fires when RSI is above the threshold', () => {
-    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 75, macd: null, bb20: null } };
+    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 75, macd: null, macdCross: null, bb20: null } };
     expect(evaluate(alert, ctx, now)).not.toBeNull();
   });
 
   it('does not fire at or below the threshold', () => {
-    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 70, macd: null, bb20: null } };
+    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: 70, macd: null, macdCross: null, bb20: null } };
     expect(evaluate(alert, ctx, now)).toBeNull();
   });
 });
@@ -242,34 +242,45 @@ describe('evaluate — macdCross', () => {
   const bearishAlert = makeAlert({ kind: 'macdCross', direction: 'bearish', interval: '1m' } as StoredAlert);
   const now = Date.now();
 
-  const macdCtx = (histogram: number): EvalContext => ({
+  const openTime = now - 60_000;
+
+  const macdCtx = (histogram: number, direction: 'bullish' | 'bearish' | null): EvalContext => ({
     indicators: {
       sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null,
-      macd: { macd: 0.01, signal: histogram > 0 ? -0.01 : 0.01, histogram },
+      macd: { macd: 0.01, signal: 0.01 - histogram, histogram },
+      macdCross: direction === null ? null : { direction, at: openTime },
       bb20: null
     }
   });
 
-  it('bullish fires when histogram > 0', () => {
-    expect(evaluate(bullishAlert, macdCtx(0.05), now)).not.toBeNull();
+  it('fires on a crossover in the chosen direction', () => {
+    expect(evaluate(bullishAlert, macdCtx(0.05, 'bullish'), now)?.message).toContain('bullish');
+    expect(evaluate(bearishAlert, macdCtx(-0.05, 'bearish'), now)?.message).toContain('bearish');
   });
 
-  it('bullish does not fire when histogram <= 0', () => {
-    expect(evaluate(bullishAlert, macdCtx(0), now)).toBeNull();
-    expect(evaluate(bullishAlert, macdCtx(-0.05), now)).toBeNull();
+  it('does not fire on a crossover in the other direction', () => {
+    expect(evaluate(bullishAlert, macdCtx(-0.05, 'bearish'), now)).toBeNull();
+    expect(evaluate(bearishAlert, macdCtx(0.05, 'bullish'), now)).toBeNull();
   });
 
-  it('bearish fires when histogram < 0', () => {
-    expect(evaluate(bearishAlert, macdCtx(-0.05), now)).not.toBeNull();
+  it('does not fire while the histogram merely keeps its sign', () => {
+    expect(evaluate(bullishAlert, macdCtx(0.05, null), now)).toBeNull();
+    expect(evaluate(bearishAlert, macdCtx(-0.05, null), now)).toBeNull();
   });
 
-  it('bearish does not fire when histogram >= 0', () => {
-    expect(evaluate(bearishAlert, macdCtx(0), now)).toBeNull();
-    expect(evaluate(bearishAlert, macdCtx(0.05), now)).toBeNull();
+  it('fires once per crossover, even after the cooldown expires', () => {
+    const fired = { ...bullishAlert, lastFiredAt: openTime + 1000 };
+    const later = fired.lastFiredAt + ALERT_COOLDOWN_MS + 1;
+    expect(evaluate(fired, macdCtx(0.05, 'bullish'), later)).toBeNull();
+  });
+
+  it('fires again for a newer crossover', () => {
+    const fired = { ...bullishAlert, lastFiredAt: openTime - ALERT_COOLDOWN_MS };
+    expect(evaluate(fired, macdCtx(0.05, 'bullish'), now)).not.toBeNull();
   });
 
   it('returns null when macd is null', () => {
-    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null, bb20: null } };
+    const ctx: EvalContext = { indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null, macdCross: null, bb20: null } };
     expect(evaluate(bullishAlert, ctx, now)).toBeNull();
   });
 });
@@ -285,7 +296,7 @@ describe('evaluate — bbBreakout', () => {
   const bbCtx = (price: number): EvalContext => ({
     price: { price, prevPrice: null, updatedAt: now, history: [] },
     indicators: {
-      sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null,
+      sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null, macdCross: null,
       bb20: { upper: 110, middle: 100, lower: 90 }
     }
   });
@@ -311,14 +322,14 @@ describe('evaluate — bbBreakout', () => {
   it('returns null when bb20 is null', () => {
     const ctx: EvalContext = {
       price: { price: 120, prevPrice: null, updatedAt: now, history: [] },
-      indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null, bb20: null }
+      indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null, macdCross: null, bb20: null }
     };
     expect(evaluate(aboveAlert, ctx, now)).toBeNull();
   });
 
   it('returns null when no price context', () => {
     const ctx: EvalContext = {
-      indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null, bb20: { upper: 110, middle: 100, lower: 90 } }
+      indicators: { sma20: null, sma50: null, ema12: null, ema26: null, rsi14: null, macd: null, macdCross: null, bb20: { upper: 110, middle: 100, lower: 90 } }
     };
     expect(evaluate(aboveAlert, ctx, now)).toBeNull();
   });

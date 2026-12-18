@@ -28,11 +28,11 @@
     </details>
     <details>
       <summary>Indicator alerts</summary>
-      <p>RSI, MACD, and Bollinger Band alerts need a short warm-up period to gather enough history before they can fire. With a normal internet connection this is invisible — the data loads in the background before you notice anything.</p>
+      <p>RSI, MACD, and Bollinger Band alerts need a short warm-up period to gather enough history before they can fire. With a normal internet connection this is invisible — the data loads in the background before you notice anything. A MACD crossover alert fires once, when the trend flips in the direction you chose. It won't repeat while that trend continues.</p>
     </details>
     <details>
       <summary>Trade proposals</summary>
-      <p>When the indicators suggest a potential trade opportunity, the app logs a proposal on the <em>Logs</em> page. These are suggestions only — no orders are placed and no exchange account is needed. Each type of signal is rate-limited to one proposal per 30 minutes per coin to keep the log readable. Stablecoins such as USDC never get proposals, because their price barely moves.</p>
+      <p>When the indicators suggest a potential trade opportunity, the app logs a proposal on the <em>Logs</em> page. These are suggestions only — no orders are placed and no exchange account is needed. Each type of signal is rate-limited to one proposal per 30 minutes per coin and chart interval to keep the log readable. A MACD proposal appears only when the trend flips, not for as long as it lasts. Stablecoins such as USDC never get proposals, because their price barely moves.</p>
     </details>
     <details>
       <summary>History</summary>
