@@ -73,6 +73,17 @@ export const ALERT_COOLDOWN_MS = 5 * 60 * 1000;
 
 export const PROPOSAL_COOLDOWN_MS = 30 * 60 * 1000;
 
+// Paper trading (simulated trades, amounts in USDT)
+export const PAPER_TRADE_SIZE = 100;
+export const PAPER_FEE_RATE = 0.001; // 0.1% per side
+export const PAPER_SLIPPAGE_RATE = 0.0005; // 0.05% per side
+export const PAPER_TRADES_MAX = 500;
+// Never trade on a price older than this (e.g. the snapshot from the last session)
+export const PAPER_PRICE_MAX_AGE_MS = 60 * 1000;
+// How often "still watching" is recorded, and the silence that counts as a gap
+export const PAPER_ACTIVITY_INTERVAL_MS = 60 * 1000;
+export const PAPER_GAP_MIN_MS = 5 * 60 * 1000;
+
 export const LOG_MAX_ENTRIES = 500;
 
 export const CANDLE_HISTORY_MAX = 200;
@@ -99,7 +110,8 @@ export const STORAGE_KEYS = {
   lastSnapshot: 'tayrax.lastSnapshot.v1',
   logs: 'tayrax.logs.v1',
   enabledAssets: 'tayrax.enabledAssets.v1',
-  disabledAt: 'tayrax.disabledAt.v1'
+  disabledAt: 'tayrax.disabledAt.v1',
+  paper: 'tayrax.paper.v1'
 } as const;
 
 export const SESSION_KEYS = {

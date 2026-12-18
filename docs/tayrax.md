@@ -158,18 +158,25 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 - Per-asset+interval+signal cooldown (`PROPOSAL_COOLDOWN_MS`, 30 min) prevents flooding the log
 - No exchange account or API key needed
 
-**Paper Trading — next up (no exchange account required):**
+**Paper Trading — in progress (no exchange account required):**
 - Simulate trades from the proposals in `proposals.ts`, using live prices and no real money
 - Track simulated positions, trade history and P&L
 - Record every simulated trade in the action log, clearly marked as simulated
 
 > **Moved ahead of Phase 3b (decided 2026-12-18).** It was part of Phase 4. It needs no exchange account or API key, and it shows whether the proposals are any good before real money is involved. Phase 3b keeps its name so existing references stay valid.
 >
-> To settle before any code:
-> - **Entry and exit rules:** does every proposal open a trade, or only those the user confirms? What closes it (opposite signal, stop-loss/take-profit, manual)? Signals from several intervals can disagree on the same coin.
-> - **Sizing and costs:** starting balance, size per trade, and simulated fees and slippage. Without costs, results on short intervals look better than they would be.
-> - **Time away:** the app only runs while it is open, so signals and exits are missed when it's closed. Either accept the gaps and show them, or replay the missed candles on startup.
-> - **Measuring results:** what to compare against, e.g. simply holding the coin over the same period.
+> Decisions (2026-12-18):
+> - **Entry and exit:** every buy proposal opens a trade automatically, with at most one open position per coin and interval. A sell proposal for the same coin and interval closes it, or the user does by hand. This tests the signals, not the user's judgement. If buy and sell signals arrive together, an open position closes and no new one opens. There is no short selling.
+> - **Size and costs:** 100 USDT per trade, 0.1% fee and 0.05% slippage per side. There is no account balance, so no signal is skipped for lack of funds.
+> - **Time away:** gaps are accepted and shown. The app records how long each coin went unwatched (app closed, offline, coin disabled) on its positions, trades and totals. Replaying missed candles may come later.
+> - **Measuring results:** per coin and interval, against buying the same amount at the first entry and holding it, with the same costs.
+
+Progress:
+- ✅ Step 1, simulation logic: rules in `src/lib/paper-trading.ts`, saved state in `src/lib/paper-store.ts`. **Not connected to the app yet**, so nothing is simulated.
+- Step 2, connect it and add the UI:
+  - Call `markPaperActivity` and `tradeProposals` from `runEvaluation` in `App.svelte`, log each returned event (new `LogKind` entries), and call `prunePaper` for unsupported coins only, not for disabled ones.
+  - Don't evaluate a coin until its price is fresh and its backfill has finished. Right after startup, proposals can come from the previous session's price and candles. `applyProposals` refuses an old price, but by then the proposal has used up its cooldown.
+  - A view with open positions (manual close), trade history, totals against holding, gap times and a reset, plus README and Help entries.
 
 **Phase 3b — Order execution (on hold, requires exchange API key):**
 - Connect to exchange account via API key (Binance, Kraken, or Coinbase)
@@ -202,7 +209,7 @@ A disabled coin keeps its stored history for 3 days, so re-enabling it within th
 ### Unit tests (current)
 Pure functions and Svelte store integration tests live alongside source files as `*.test.ts`. Framework: Vitest + jsdom. Run with `npm test`.
 
-Covered: alerts, backfill, candles, candle patterns, enabled assets (load/fallbacks, toggle, cap, grace-period expiry, unsupported-coin detection), indicators, indicator signals, logs, prices, proposals, support/resistance, SW update, symbol check, symbols, volumes, and the two WebSocket feeds (`binance-price.ts`, `binance.ts`): URL building, message parsing, status transitions, stop/restart, and the reconnect backoff (500 ms doubling, 30 s cap, reset only after 10 s of stable connection).
+Covered: alerts, backfill, candles, candle patterns, enabled assets (load/fallbacks, toggle, cap, grace-period expiry, unsupported-coin detection), indicators, indicator signals, logs, paper trading (rules and store), prices, proposals, support/resistance, SW update, symbol check, symbols, volumes, and the two WebSocket feeds (`binance-price.ts`, `binance.ts`): URL building, message parsing, status transitions, stop/restart, and the reconnect backoff (500 ms doubling, 30 s cap, reset only after 10 s of stable connection).
 
 Also covered: the History data layer. `history-cache.ts` is tested against an in-memory IndexedDB fake defined in its test file (no extra dependency): TTL expiry, keying, schema upgrade, connection reuse, and never throwing. `history-fetch.ts` is tested with the cache mocked: cache-first flow, request URL per preset, row parsing, errors, and `PRESET_CONFIG` invariants (≤ 1000 candles per request, ≥ 34 warm-up candles for MACD).
 

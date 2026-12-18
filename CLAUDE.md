@@ -41,6 +41,8 @@ tayrax/
 │   │   ├── prices.ts         # Price store + 1h rolling history + snapshot cache
 │   │   ├── volumes.ts        # Volume store + volumeSpikeRatio
 │   │   ├── alerts.ts         # Alert rule types, store, evaluate() — Phase 1 + indicator rules (Phase 2)
+│   │   ├── paper-trading.ts  # Paper trading rules: pure functions over PaperState (applyProposals, closeManually, recordActivity, summarize)
+│   │   ├── paper-store.ts    # Persisted, cross-tab synced store around paper-trading.ts (not wired into App.svelte yet)
 │   │   ├── proposals.ts      # Trade proposal types, evaluateProposals(asset, interval, …), per-asset+interval+signal cooldown (Phase 3)
 │   │   ├── notifications.ts  # Notifications: permission helpers + notify(title, body, tag) via SW registration, falling back to `new Notification()`
 │   │   ├── logs.ts           # Action log store (ring buffer, cross-tab synced)
@@ -100,7 +102,7 @@ The project is built incrementally. Do not implement features from a later phase
 
 1. **Phase 1 — Simple Alerts:** live prices + user-defined alert rules + browser notifications ✅ Complete
 2. **Phase 2 — Technical Indicators:** OHLCV charts, RSI/SMA/MACD/Bollinger Bands, signal alerts ✅ Complete
-3. **Phase 3 — Semi-Automatic Trading:** indicator-driven trade proposals logged to action log (Phase 3a ✅ Complete, no exchange required); then **paper trading** (next up, simulated trades, no exchange required; moved ahead of 3b on 2026-12-18, settle the open questions in `docs/tayrax.md` → Paper Trading before coding); then exchange API integration + order execution (Phase 3b — ⏸ on hold, not planned for now; see `docs/tayrax.md` → Phase 3b before starting)
+3. **Phase 3 — Semi-Automatic Trading:** indicator-driven trade proposals logged to action log (Phase 3a ✅ Complete, no exchange required); then **paper trading** (in progress, simulated trades, no exchange required; decisions and remaining steps in `docs/tayrax.md` → Paper Trading); then exchange API integration + order execution (Phase 3b — ⏸ on hold, not planned for now; see `docs/tayrax.md` → Phase 3b before starting)
 4. **Phase 4 — Fully Automatic Trading:** autonomous execution of configured strategies (validated in paper trading first), risk management
 
 ---
